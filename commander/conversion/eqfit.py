@@ -22,8 +22,10 @@ The search, from several starts, each taken to the end:
 
 The starts: greedy with and without refining along the way, one for each first band, then up to RANDOM random ones,
 mostly wild (every band drawn over its whole range, so that any setting has a chance and with starts enough the search
-ends in any optimum), else greedy with one of the TOP best candidates at random. The draws follow from the shape of
-the curve, not its level: the same curve gives the same setting.
+ends in any optimum), else greedy with one of the TOP best candidates at random. Then up to PERTURB perturbations of
+the best so far: KICK filters drawn anew over the whole range of a band, the rest kept, searched to the end the same
+way; when better, it takes the place of the setting it came from. The draws follow from the shape of the curve, not
+its level: the same curve gives the same setting.
 """
 
 import hashlib
@@ -43,6 +45,8 @@ TRIAL_ITERS = 25                                 # refinement of a trial before 
 CANDIDATE_S = 0.05                               # a setting being tried is passed on at most this often
 EXTEND = 2                                       # the best this many of the five bands go on to Bass/Treble and the grid
 RANDOM = 4                                       # random starts at most, after the fixed ones
+PERTURB = 2                                      # perturbations of the best at most, after the random starts
+KICK = 1                                         # filters drawn anew in a perturbation
 WILD = 0.75                                      # the chance that a random start is wild
 TOP = 5                                          # a greedy random start picks among this many best candidates
 FLOOR = 0.001                                    # dB RMS: below this there is nothing left to gain
@@ -423,6 +427,22 @@ def wild_fill(rng, sl):
     return kinds, vals
 
 
+def kick(rng, st, sl, k):
+    """From st, k filters at random drawn anew: each on a band still free for it, kind, frequency, Q and gain over
+    the whole range of that band."""
+    out = set(rng.sample(range(len(st.kinds)), k))
+    kinds = [x for i, x in enumerate(st.kinds) if i not in out]
+    vals = [x for i, x in enumerate(st.vals) if i not in out]
+    for _ in range(k):
+        s = sl[rng.choice(available(sl, kinds, vals))]
+        kind = rng.choice(s.kinds)
+        f = 2 ** rng.uniform(math.log2(s.flo), math.log2(s.fhi))
+        q = 2 ** rng.uniform(math.log2(s.qlo), math.log2(s.qhi))
+        kinds.append(kind)
+        vals.append((f, 0.0 if kind in NO_GAIN else rng.uniform(-GAIN, GAIN), q))
+    return kinds, vals
+
+
 def random_fill(rng, model, cands, sl, target, offset=True):
     """As fill, refining along the way, but each filter one of the TOP best candidates at random."""
     kinds, vals = [], []
@@ -640,7 +660,7 @@ def fit(target, fs=FS, tone=False, starts=(), progress=None, cancel=None, candid
             seen.add((s.kinds, s.flo, s.fhi, s.qlo, s.qhi))
             firsts.append(k)
     plans = [(True, None), (False, None)] + [(True, k) for k in firsts]
-    steps = len(plans) + RANDOM + (EXTEND if tone else 0) + len(given)
+    steps = len(plans) + RANDOM + PERTURB + (EXTEND if tone else 0) + len(given)
     done = [0]
 
     def report(st):
@@ -690,8 +710,25 @@ def fit(target, fs=FS, tone=False, starts=(), progress=None, cancel=None, candid
         st = backfit(st, cands, tick, improved=lambda st: interim(st, found))
         found.append(drop_passes(st, cands, tick))
         report(min(found, key=lambda s: s.cost))
-    if done[0] < len(plans) + RANDOM:                           # stopped early: on past the starts not needed
-        done[0] = len(plans) + RANDOM - 1
+
+    # Perturbations of the best so far, their draws apart from those of the random starts. A better one takes the
+    # place of the setting it came from, so the best few that go on below stay different starts.
+    krng = random.Random(seed_of(target, fs, tone) ^ 0x5EED)
+    for _ in range(PERTURB):
+        i = min(range(len(found)), key=lambda j: found[j].cost)
+        if math.sqrt(found[i].cost / len(target)) < FLOOR:
+            break
+        tick()
+        kinds, vals = kick(krng, found[i], five, KICK)
+        st = State(model, five, target, free, kinds, vals, seen)
+        interim(st, found)
+        st = backfit(st, cands, tick, improved=lambda st: interim(st, found))
+        st = drop_passes(st, cands, tick)
+        if st.cost < found[i].cost:
+            found[i] = st
+        report(min(found, key=lambda s: s.cost))
+    if done[0] < len(plans) + RANDOM + PERTURB:                 # stopped early: on past the starts not needed
+        done[0] = len(plans) + RANDOM + PERTURB - 1
         report(min(found, key=lambda s: s.cost))
     found.sort(key=lambda s: s.cost)
 

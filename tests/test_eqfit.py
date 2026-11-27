@@ -1,8 +1,10 @@
 """From a curve to a device setting: the bands and those a further filter can take, a setting found back from its own
 curve, the level, the same setting at any level, a fixed level, the best on the grid, a start like an earlier one
-searched once, random starts, Bass and Treble, a start that is not lost, the grid, progress, what is tried and
-cancelling."""
+searched once, random starts, perturbations of the best, Bass and Treble, a start that is not lost, the grid,
+progress, what is tried and cancelling."""
 
+import random
+import types
 import unittest
 from unittest import mock
 
@@ -175,6 +177,30 @@ class RandomStarts(unittest.TestCase):
         self.assertEqual(len(rng.options), 5)
         for options in rng.options:
             self.assertEqual(len({o[1:] for o in options}), X.TOP)
+
+
+class Perturbations(unittest.TestCase):
+    def test_found_where_the_random_starts_end_beside_it(self):
+        # a steep Low Shelf between two narrow peaks
+        given = [S("1", "LS", 846, 11.0, 8.6), S("2", "PK", 1745, 12.0, 8.1), S("3", "PK", 626, 4.5, 5.2),
+                 S("4", "PK", 12000, 1.0, 0.6), S("5", "HS", 6670, 4.5, 4.5)]
+        r = X.fit(X.response(given))
+        self.assertLess(r.rms, 0.01)
+        on_device(self, r.settings, False)
+
+    def test_filters_drawn_anew_on_bands_free_for_them(self):
+        sl = X.slots(False)
+        st = types.SimpleNamespace(kinds=[x.kind for x in FIVE], vals=[(x.freq, x.gain, x.q) for x in FIVE])
+        rng = random.Random(1)
+        for k in (1, 2) * 20:
+            kinds, vals = X.kick(rng, st, sl, k)
+            kept = [x for x in zip(kinds, vals) if x in list(zip(st.kinds, st.vals))]
+            self.assertEqual(len(kept), len(FIVE) - k)
+            self.assertIsNotNone(X.assign(sl, kinds, vals))
+            for kind, (f, g, q) in zip(kinds[-k:], vals[-k:]):
+                if kind in X.NO_GAIN:
+                    self.assertEqual(g, 0.0)
+                self.assertTrue(-X.GAIN <= g <= X.GAIN)
 
 
 class Tone(unittest.TestCase):
