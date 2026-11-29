@@ -6,8 +6,8 @@
 
 Under the mouse a row offers what can be done with it (actions): Select over its dot and number, where the dot comes;
 for a slot also Edit and Store at its end. A click on the row itself does nothing; a double click is Select, where Select can be
-clicked and does what it seems: not where it is amber, nor on an unused slot, where it loads the factory state. The
-row's tooltip says so where it applies. A slot's row, Clear and Rumble are also seen
+clicked and is not amber: what Select warns about takes a click on Select itself. The row's tooltip says so where it
+applies. A slot's row, Clear and Rumble are also seen
 before anything is done with them: meanwhile the window shows their preview over the graph (commander.ui.preview).
 Manual and Temp have none: their content cannot be seen without selecting them. The row that is selected on this
 output carries a dot; a slot, Clear or Rumble selected on another output carries that output's letter after its name.
@@ -346,10 +346,8 @@ class _Row(QWidget):
         self.setToolTip(tip + ("\n" + DOUBLE_CLICK_TIP if self.double_clickable() else ""))
 
     def double_clickable(self):
-        """A double click is Select: where Select is shown and can be clicked, and does what it seems; not on an
-        unused slot, where it loads the factory state."""
-        return (self.select.isVisibleTo(self) and self.select.isEnabled() and not self.select.warns
-                and self.plain_mark != "(free)")
+        """A double click is Select: where Select is shown, can be clicked and is not amber."""
+        return self.select.isVisibleTo(self) and self.select.isEnabled() and not self.select.warns
 
     def eventFilter(self, obj, e):
         if obj is self.select and e.type() in (QEvent.Enter, QEvent.Leave):

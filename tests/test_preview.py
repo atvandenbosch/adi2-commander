@@ -193,34 +193,32 @@ class Preview(WindowTest):
         self.open(TEMP)
         self.assertTrue(self.row(TEMP).toolTip().endswith("\n" + DOUBLE_CLICK_TIP))
         self.assertEqual(self.row(3).toolTip(), "Shared by all outputs")
-        self.open(6)                                                          # Preset 5, (free)
-        self.assertEqual(self.row(6).toolTip(), "Shared by all outputs")
-        self.open(CLEAR)
-        self.assertTrue(self.row(CLEAR).toolTip().endswith("\n" + DOUBLE_CLICK_TIP))
+        for value in (6, CLEAR):                                              # Preset 5, (free); Clear
+            self.open(value)
+            self.assertTrue(self.row(value).toolTip().endswith("\n" + DOUBLE_CLICK_TIP))
         self.session.set((4, P.LOAD_BT), 1)                                   # Select amber
         self.settle()
-        self.assertFalse(self.row(CLEAR).toolTip().endswith(DOUBLE_CLICK_TIP))
+        for value in (6, CLEAR):
+            self.open(value)
+            self.assertFalse(self.row(value).toolTip().endswith(DOUBLE_CLICK_TIP))
 
     def test_no_double_click_where_select_is_amber(self):
         self.session.set((4, P.LOAD_BT), 1)
         self.settle()
-        self.open(CLEAR)
-        QTest.mouseDClick(self.row(CLEAR), Qt.LeftButton)
-        self.settle()
-        self.assertEqual(self.sim.state[(4, 28)], MANUAL)
+        for value in (CLEAR, 6):                                              # Clear; Preset 5, (free)
+            self.open(value)
+            QTest.mouseDClick(self.row(value), Qt.LeftButton)
+            self.settle()
+            self.assertEqual(self.sim.state[(4, 28)], MANUAL)
+            self.assertIs(self.win.hovered_row, self.row(value))
 
-    def test_a_double_click_selects_except_on_an_unused_slot(self):
-        for value in (3, TEMP, CLEAR):                                        # Preset 2
+    def test_a_double_click_selects(self):
+        for value in (3, TEMP, CLEAR, 6):                                     # Preset 2; Preset 5, (free)
             self.open(value)
             QTest.mouseDClick(self.row(value), Qt.LeftButton)
             self.assertIsNone(self.win.hovered_row)                           # as after Select
             self.settle()
             self.assertEqual(self.sim.state[(4, 28)], value)
-        self.open(6)                                                          # Preset 5, (free)
-        QTest.mouseDClick(self.row(6), Qt.LeftButton)
-        self.settle()
-        self.assertEqual(self.sim.state[(4, 28)], CLEAR)
-        self.assertIs(self.win.hovered_row, self.row(6))
 
     def test_a_double_click_on_select_is_one_select(self):
         row = self.row(3)
