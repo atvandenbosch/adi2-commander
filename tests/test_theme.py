@@ -83,6 +83,10 @@ class Norms(unittest.TestCase):
         self.check({name: getattr(T, name) for name in FRAMES}, FACES, 3.0)
         self.check({name: T.frame(c) for name, c in PARTS.items()}, {"CELL": T.CELL}, 3.0)
 
+    def test_the_arrows_of_a_field(self):
+        self.check({"SPIN": T.SPIN}, {"CELL": T.CELL}, 3.0)
+        self.check({"TEXT": T.TEXT}, {"GRID": T.GRID}, 3.0)          # under the mouse, on its face
+
     def test_the_colours_of_meaning_as_text(self):
         self.check(dict(PARTS, **SIGNS), FACES, 4.5)
 

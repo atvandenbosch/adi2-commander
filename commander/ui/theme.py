@@ -12,8 +12,9 @@ here to its norm. The graphs step back by opacity (commander.ui.graph).
 A control shows four things, each in a channel of its own:
     value       what it does: on in TEXT or the colour of its part; off, or a value that does nothing, in OFF;
                 on but without effect now (bypassed, not in use) faded()
-    control     whether it can be used: an outline (BORDER) and a face under the mouse; neither where another
-                setting fixes it; unusable() where it cannot be used now
+    control     whether it can be used: an outline (BORDER), or for a field (CELL: a stepper, a cell) its arrows
+                (SPIN), and a face under the mouse; neither where another setting fixes it; unusable() where it
+                cannot be used now
     attention   WARN, BAD, GOOD: over the colour of the value
     choice      what is chosen (ACCENT: the line under the tab, the dot, the open panel); what is selected, on
                 SELECTION; the cell where the keys work in its channel's colour (focus())
