@@ -1105,6 +1105,13 @@ class AnalogIn(WindowTest):
         win.tabs.setCurrentIndex(tab(3))
         self.assertTrue(win.bt_view.isVisible() and win.output_area.isVisible() and win.load_bt.isVisible())
 
+    def test_the_output_tab_unusable_by_the_rule(self):
+        tab = self.win.output_tab
+        self.assertEqual((tab.isEnabled(), tab.open), (False, True))                # opened on Line Out
+        self.assertEqual(tab.text_color(), theme.unusable(theme.TEXT))
+        tab.open = False
+        self.assertEqual(tab.text_color(), theme.unusable(theme.LABEL))
+
     def test_its_eq_and_presets_on_the_device(self):
         win = self.win
         win.eq_switches[0].click()

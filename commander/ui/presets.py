@@ -558,11 +558,15 @@ class SideTab(QWidget):
         self.update()
         self.toggled.emit(on)
 
+    def text_color(self):
+        color = theme.TEXT if self.open else theme.LABEL
+        return color if self.isEnabled() else theme.unusable(color)
+
     def paintEvent(self, e):
         p = QPainter(self)
         if self.open and self.isEnabled():
             p.fillRect(self.width() - 2, 0, 2, self.height(), theme.ACCENT)
-        p.setPen(theme.TEXT if self.open else theme.LABEL if self.isEnabled() else theme.SECONDARY)
+        p.setPen(self.text_color())
         p.translate(0, self.height())
         p.rotate(-90)
         p.drawText(QRect(0, 0, self.height(), self.width()), Qt.AlignCenter, self.text)
