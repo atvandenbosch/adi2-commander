@@ -2,8 +2,8 @@
 Left = Right with one EQ for both), each a line in its colour, and the layers, each as it looks in the graph: Sum,
 what the device does to the channel; Sections, what each EQ and Bass/Treble adds; Bands; Handles; and the sums at the
 rate the device runs at when that is another than the chosen one. Bass/Treble belongs to every channel. Each group is
-one control, its items side by side as the segments of a Segmented: a shown item's segment has a face and a lighter
-outline.
+one control, its items side by side as the segments of a Segmented: a shown item's segment has a lit outline, a
+hidden one's a quiet one.
 
     click           shows or hides the item
     double-click    shows only this item of its group; again: the whole group
@@ -26,12 +26,11 @@ CHANNEL_NAMES = "Left", "Right"
 SHARED_NAME = "Left = Right"                     # the one EQ for both channels
 ITEM_PAD = 10                                    # px: room in a segment beside its mark and name
 ITEM_VPAD = 3                                    # ... above and below the name
-NAME_ON = theme.LABEL                            # the name of an item that is shown
+NAME_ON = theme.TEXT                             # the name of an item that is shown
 NAME_OFF = theme.OFF                             # ... that is hidden
 OUTLINE_ON = theme.SECONDARY                     # the outline of a segment whose item is shown
-OUTLINE_OFF = theme.BORDER                       # ... that is hidden
-FACE = theme.BACKGROUND                          # the face of a segment whose item is shown, or pointed at; a hidden
-                                                 # one has none: the graph's zone shows through
+OUTLINE_OFF = theme.RIM                          # ... that is hidden
+FACE = theme.RAISED                              # the face of a segment under the mouse
 MARK_W, MARK_H = 12, 10                          # px: every mark as wide, shown or hidden, so nothing moves
 MARKS = {"L": "thick", "R": "thick",                                  # a channel: its sum, in its colour
          "sum": "thick", "sections": "medium", "bands": "thin", "handles": "ring", "compare": "dots"}
@@ -158,8 +157,8 @@ class _Item(QWidget):
 
 
 class Group(QWidget):
-    """Items side by side as the segments of one control: a shown item's segment with a face and a lighter outline,
-    a hidden one's only outlined; pointed at, with the face."""
+    """Items side by side as the segments of one control: a shown item's segment with a lit outline, a hidden
+    one's quiet; pointed at, with a face."""
 
     def __init__(self, items):
         super().__init__()
@@ -182,7 +181,7 @@ class Group(QWidget):
                 last = i == len(shown) - 1
                 r = QRectF(item.geometry()).adjusted(0.5, 0.5, 0.5 if not last else -0.5, -0.5)
                 path = segment_path(r, 3, i == 0, last)
-                if item.on or item._under_mouse:
+                if item._under_mouse:
                     p.fillPath(path, FACE)
                 p.setPen(QPen(OUTLINE_ON if item.on else OUTLINE_OFF, 1))
                 p.drawPath(path)

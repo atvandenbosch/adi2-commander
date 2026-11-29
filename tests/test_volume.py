@@ -393,6 +393,21 @@ class VolumeSection(WindowTest):
             self.settle()
             self.assertEqual((self.sim.state[(3, i)], seg.on), (0, False))
 
+    def test_the_outline_lit_when_on_quiet_when_off_no_face(self):
+        def pixels(seg):
+            level = seg.parentWidget()
+            image = level.grab().toImage()
+            ratio = level.devicePixelRatioF()
+            g = seg.geometry()
+            return [image.pixelColor(int(x * ratio), int(y * ratio)).name()
+                    for x, y in ((g.center().x(), g.top()), (g.left() + 5, g.top() + 5))]    # outline, inside
+        edge, inside = pixels(self.lock)
+        self.assertEqual(edge, theme.RIM.name())
+        QTest.mouseClick(self.lock, Qt.LeftButton)
+        self.settle()
+        self.lock.under = False                                  # the click leaves no mouse over it
+        self.assertEqual(pixels(self.lock), [theme.SECONDARY.name(), inside])                   # no face when on
+
     def test_ctrl_shift_m_switches_mute(self):
         for on in (1, 0):
             QTest.keyClick(self.win, Qt.Key_M, Qt.ControlModifier | Qt.ShiftModifier)

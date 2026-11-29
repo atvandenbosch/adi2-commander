@@ -425,6 +425,19 @@ class Graph(WindowTest):
                                                              for k in [(9 if k[0] is None else k[0], k[1])]),
                 sorted((9 if p.side is None else p.side, p.flt.name) for p in g.points))
 
+    def test_legend_outline_lit_when_shown_quiet_when_hidden_no_face(self):
+        shown, hidden = self.win.legend.items["sum"], self.win.legend.items["sections"]
+        group = shown.parentWidget()
+        image = group.grab().toImage()
+        ratio = group.devicePixelRatioF()
+
+        def at(item, dy):
+            g = item.geometry()
+            return image.pixelColor(int((g.left() + 5) * ratio), int((g.top() + dy) * ratio)).name()
+        self.assertEqual((shown.on, hidden.on), (True, False))
+        self.assertEqual((at(shown, 0), at(hidden, 0)), (theme.SECONDARY.name(), theme.RIM.name()))
+        self.assertEqual(at(shown, 5), at(hidden, 5))                          # the same ground: no face
+
     def test_legend_click_shows_and_hides(self):
         item = self.win.legend.items["L"]
         size = item.sizeHint()

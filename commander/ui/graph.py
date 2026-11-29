@@ -304,7 +304,7 @@ class RatioIcon(QWidget):
     ratio between them (ratio_text); in the background. Its tooltip gives one decimal. With a hint one chooses a ratio
     with it: under the mouse a flag takes its place with the ratios to choose (choices), the one in view bold, one
     out of reach grey; a click on one in reach emits chosen with its dB range. Its tooltip adds the hint; it flashes
-    in ACCENT when a ratio is confirmed."""
+    in TEXT when a ratio is confirmed."""
 
     PAD = 2                                      # pixels around the icon where its tooltip shows as well
     SIDE = ICON + 2 * PAD                        # the widget without its flag
@@ -321,7 +321,7 @@ class RatioIcon(QWidget):
         self._hover = None                       # the index of the cell under the mouse
         if hint:
             self.setMouseTracking(True)
-        self.glow = 0.0                          # 0 .. 1: how far it flashes from its own colour to ACCENT
+        self.glow = 0.0                          # 0 .. 1: how far it flashes from its own colour to TEXT
         self.flashing = QVariantAnimation(self, duration=FLASH_HOLD + FLASH_FADE, startValue=1.0, endValue=0.0)
         self.flashing.setKeyValueAt(FLASH_HOLD / (FLASH_HOLD + FLASH_FADE), 1.0)
         self.flashing.valueChanged.connect(self._glow)
@@ -417,7 +417,7 @@ class RatioIcon(QWidget):
             if lit:
                 p.fillRect(box.adjusted(0, 1, 0, -1), theme.GRID)
             p.setFont(bold if current else plain)
-            p.setPen(theme.OFF if to is None else theme.TEXT if lit or current else theme.LABEL)
+            p.setPen(theme.unusable(theme.LABEL) if to is None else theme.TEXT if lit or current else theme.LABEL)
             p.drawText(box, Qt.AlignCenter, ratio_text(ratio))
         p.setFont(plain)
         p.setPen(theme.SECONDARY)
@@ -438,7 +438,7 @@ class RatioIcon(QWidget):
         color = QColor(theme.SECONDARY)
         color.setAlphaF(ICON_REST)
         if self.glow:
-            g, to = self.glow, theme.ACCENT
+            g, to = self.glow, theme.TEXT
             color = QColor.fromRgbF(*(a + (b - a) * g for a, b in zip(color.getRgbF(), (*to.getRgbF()[:3], 1.0))))
         # the lines whole pixels of the screen wide, on whole pixels of the screen: sharp at any display scaling,
         # also where the icon itself starts within a pixel (at 125 %, say)

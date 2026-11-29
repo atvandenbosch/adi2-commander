@@ -6,8 +6,9 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QPoint, Qt                         # noqa: E402
 from PySide6.QtGui import QColor, QPalette                    # noqa: E402
-from PySide6.QtWidgets import QApplication, QCheckBox, QStyle, QStyleOptionButton   # noqa: E402
+from PySide6.QtWidgets import QApplication, QCheckBox, QMenu, QStyle, QStyleOptionButton   # noqa: E402
 
 from commander.ui import theme as T                           # noqa: E402
 
@@ -23,7 +24,7 @@ PARTS = {"LEFT": T.LEFT, "RIGHT": T.RIGHT, "SHARED": T.SHARED, "BT": T.BT, "LOUD
 SIGNS = {"WARN": T.WARN, "GOOD": T.GOOD, "SENT": T.SENT, "RECEIVED": T.RECEIVED}
 FRAMES = {"BAD"}                                 # read-back differs: a frame of 2 px, 3:1
 SELECTED = {"TEXT": T.TEXT, "SECONDARY": T.SECONDARY, "SENT": T.SENT, "RECEIVED": T.RECEIVED, "WARN": T.WARN}
-EXEMPT = {"GRID", "DISPLAY_GRID"}                # lines that only separate
+EXEMPT = {"GRID", "DISPLAY_GRID", "RIM", "EDGE"}         # lines that only separate; quiet outlines (off, a popup)
 
 
 class Measures(unittest.TestCase):
@@ -136,6 +137,17 @@ class Norms(unittest.TestCase):
         image = box.grab().toImage()
         ratio = box.devicePixelRatioF()
         self.assertEqual(image.pixelColor(int(r.left() * ratio), int(r.center().y() * ratio)).name(), T.BORDER.name())
+
+    def test_a_popup_has_an_outline_and_no_shadow(self):
+        menu = QMenu()
+        menu.addAction("About")
+        menu.setAttribute(Qt.WA_DontShowOnScreen)
+        menu.popup(QPoint(0, 0))
+        app.processEvents()
+        self.assertTrue(menu.windowFlags() & Qt.NoDropShadowWindowHint)
+        image = menu.grab().toImage()
+        self.assertEqual(image.pixelColor(0, image.height() // 2).name(), T.EDGE.name())
+        menu.hide()
 
     def test_unusable_is_seen_not_read(self):
         lc = T.apca(T.unusable(T.TEXT), T.PANEL)

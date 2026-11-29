@@ -382,7 +382,7 @@ class _Row(QWidget):
                                        theme.WARN if unread and not edited else theme.SECONDARY))
         self.mark.setToolTip("" if busy or edited else issue or unread)
         self.busy, self.edited = bool(busy), edited
-        self.dot.set(theme.ACCENT) if current else self.dot.clear()
+        self.dot.set(theme.TEXT) if current else self.dot.clear()
         self.current = current
         self.ground()
         for w in (self.ok, self.cancel):
@@ -504,7 +504,7 @@ class ChosenRow(QWidget):
         self.setAttribute(Qt.WA_StyledBackground)
         self.setStyleSheet("ChosenRow { background: %s; border-radius: 3px; }" % theme.CHOSEN.name())
         self.dot = Dot()
-        self.dot.set(theme.ACCENT)
+        self.dot.set(theme.TEXT)
         self.number = QLabel()
         self.number.setFont(theme.ui_font(8))
         self.number.setStyleSheet("color: %s;" % theme.SECONDARY.name())

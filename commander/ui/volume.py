@@ -510,8 +510,8 @@ class Segment(QWidget):
 
 
 class Segments(QWidget):
-    """Segments side by side as one control, each on or off: on with a face and a lighter outline, off only
-    outlined; under the mouse with a face. gaps: the room between the runs of a name in each stage, from the widest."""
+    """Segments side by side as one control, each on or off: on with a lit outline, off with a quiet one; under
+    the mouse with a face. gaps: the room between the runs of a name in each stage, from the widest."""
 
     staged = Signal()                            # over to another stage
 
@@ -547,9 +547,9 @@ class Segments(QWidget):
                     continue
                 r = QRectF(s.geometry()).adjusted(0.5, 0.5, 0.5 if i < last else -0.5, -0.5)
                 path = segment_path(r, 3, i == 0, i == last)
-                if s.on or (s.under and s.isEnabled()):
-                    p.fillPath(path, theme.RAISED if s.on else theme.PANEL)
-                line = theme.SECONDARY if s.on else theme.BORDER
+                if s.under and s.isEnabled():
+                    p.fillPath(path, theme.RAISED)
+                line = theme.SECONDARY if s.on else theme.RIM
                 p.setPen(QPen(line if s.isEnabled() else theme.unusable(line), 1))
                 p.drawPath(path)
         p.end()

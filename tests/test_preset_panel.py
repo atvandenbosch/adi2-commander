@@ -64,6 +64,7 @@ class PresetPanel(WindowTest):
         self.assertEqual([self.row(n + 1).mark.text() for n in range(1, 21)],
                          ["(lin)", "", "(lin)", "(lin)"] + ["(free)"] * 14 + ["(lin)", "(lin)"])
         self.assertTrue(self.row(MANUAL).dot.on)                              # Line Out: Manual
+        self.assertEqual(self.row(MANUAL).dot.color, theme.TEXT)              # a value of the device
         self.assertFalse(self.row(2).dot.on)
 
     def test_numbers_and_tags_in_the_app_font(self):

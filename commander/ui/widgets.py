@@ -29,10 +29,10 @@ ACTION_STYLE = ("QPushButton { color: %(text)s; background: %(raised)s; border: 
                 " QPushButton:hover { color: %(lit)s; border-color: %(dim)s; }"
                 " QPushButton:pressed { background: %(panel)s; }"
                 " QPushButton:disabled { color: %(disabled)s; background: %(panel)s; border-color: %(grid)s; }"
-                % dict(text=theme.BUTTON_TEXT.name(), raised=theme.RAISED.name(), border=theme.BORDER.name(),
+                % dict(text=theme.BUTTON_TEXT.name(), raised=theme.RAISED.name(), border=theme.RIM.name(),
                        lit=theme.TEXT.name(), dim=theme.SECONDARY.name(), panel=theme.PANEL.name(),
                        disabled=theme.unusable(theme.BUTTON_TEXT).name(),
-                       grid=theme.unusable(theme.BORDER).name()))
+                       grid=theme.unusable(theme.RIM).name()))
 
 
 def switch_style(on, color=theme.LEFT, bypassed=False):
@@ -40,7 +40,7 @@ def switch_style(on, color=theme.LEFT, bypassed=False):
     as a curve out of the signal path. Under the mouse only its background lights up: the colour and the dot say
     what it is and whether it is on, and stay as they are. Unusable, all of it toward its ground."""
     color = theme.faded(color) if on and bypassed else color
-    text, line = (color, color) if on else (theme.OFF, theme.BORDER)
+    text, line = (color, color) if on else (theme.OFF, theme.RIM)
     return ("QPushButton { color: %s; background: %s; border: 1px %s %s; border-radius: 11px;"
             " padding: 3px 6px 3px 8px; font-size: 9pt; }"      # 8 px on both sides: Qt adds 2 after the text
             " QPushButton:hover { background: %s; }"
@@ -316,7 +316,7 @@ class Option(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(line)
         p.drawEllipse(QRectF(x, top + inset, self.KNOB, self.KNOB))
-        p.setPen(usable(theme.TEXT if self.on else theme.LABEL))
+        p.setPen(usable(theme.TEXT if self.on else theme.OFF))
         p.drawText(QRectF(left + self.TRACK_W + self.GAP, 0, self.width(), self.height()),
                    Qt.AlignVCenter | Qt.AlignLeft, self.name)
 
@@ -339,10 +339,10 @@ def segment_path(rect, radius, left, right):
 
 
 class Segmented(QWidget):
-    """A choice between ways of doing one thing, side by side as one control: the chosen one raised and lit, the
-    others flat. Neutral grey, as an Option: it is no part of the sound. A click on another emits changed with its
-    index; set_current does not. padding: of each name, as in a style sheet. Each name has the width of its bold, so
-    that nothing moves when the choice does."""
+    """A choice between ways of doing one thing, side by side as one control: the chosen one lit, its name bold
+    and its outline light; the others quiet; under the mouse with a face. Neutral grey, as an Option: it is no part
+    of the sound. A click on another emits changed with its index; set_current does not. padding: of each name, as
+    in a style sheet. Each name has the width of its bold, so that nothing moves when the choice does."""
 
     changed = Signal(int)
 
@@ -393,8 +393,8 @@ class Segmented(QWidget):
                 " border-top-left-radius: %s; border-bottom-left-radius: %s; border-top-right-radius: %s;"
                 " border-bottom-right-radius: %s; %s }"
                 " QPushButton:hover { background: %s; }"
-                % (color.name(), (theme.RAISED if on else theme.PANEL).name(),
-                   (theme.ACCENT if on else theme.BORDER).name(), self.padding, left, left, right, right,
+                % (color.name(), "transparent",
+                   (theme.SECONDARY if on else theme.RIM).name(), self.padding, left, left, right, right,
                    "font-weight: bold;" if on else "", theme.RAISED.name()))
 
     def _style(self):

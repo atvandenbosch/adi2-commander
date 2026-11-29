@@ -9,6 +9,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from commander.ui import theme
 from commander.ui import traffic as T
 from commander.ui.window import TRAFFIC_WIDTH, MainWindow
 from tests.gui import WindowTest
@@ -76,6 +77,19 @@ class Panel(WindowTest):
                 QTest.mouseClick(b, Qt.LeftButton)
                 self.spin(20)
                 self.assertEqual([b.geometry() for b in choice.buttons], places)
+
+    def test_the_chosen_lit_the_others_quiet_no_face(self):
+        self.open()
+        choice = self.panel.way
+        image = choice.grab().toImage()
+        ratio = choice.devicePixelRatioF()
+
+        def at(b, dx, dy):
+            g = b.geometry()
+            return image.pixelColor(int((g.left() + dx) * ratio), int((g.top() + dy) * ratio)).name()
+        chosen, other = choice.buttons[choice.current], choice.buttons[1 - choice.current]
+        self.assertEqual((at(chosen, 5, 0), at(other, 5, 0)), (theme.SECONDARY.name(), theme.RIM.name()))
+        self.assertEqual(at(chosen, 5, 5), at(other, 5, 5))                    # the same ground: no face
 
     def test_closing_hides_its_tab(self):
         self.open()

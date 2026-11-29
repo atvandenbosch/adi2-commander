@@ -3,29 +3,39 @@ of the sound.
 
 Every neutral here is a step on one ladder: one hue and one chroma in OKLCH, a lightness per step. The grounds are
 four levels of height, in equal steps: DISPLAY, BACKGROUND, PANEL (also CELL and CHOSEN) and RAISED. A role has the
-step it needs on every ground it stands on: WCAG 2.2 as the floor (text 4.5:1, the outline of a control and a line
-to read against 3:1), APCA as the aim for text that is read (TEXT Lc 90, LABEL 75, SECONDARY 60). Without a norm:
-GRID and DISPLAY_GRID, lines that only separate. The parts of the sound: LEFT, RIGHT, SHARED and BT at
-OKLCH L 0.78 and C 0.10, apart in hue; LOUDNESS ivory, L 0.86 and C 0.04. tests/test_theme.py holds every colour
-here to its norm. The graphs step back by opacity (commander.ui.graph).
+step it needs on every ground it stands on: WCAG 2.2 as the floor (text 4.5:1, an outline that shows a control or
+its state, and a line to read against, 3:1), APCA as the aim for text that is read (TEXT Lc 90, LABEL 75,
+SECONDARY 60). Without a norm: GRID and DISPLAY_GRID, lines that only separate; RIM, the quiet outline of what is
+off and of an action, which its name and face show; EDGE, the outline of a popup round its face. The parts of the
+sound: LEFT, RIGHT, SHARED and BT at OKLCH L 0.78 and C 0.10, apart in hue; LOUDNESS ivory, L 0.86 and C 0.04.
+tests/test_theme.py holds every colour here to its norm. The graphs step back by opacity (commander.ui.graph).
 
-A control shows four things, each in a channel of its own:
-    value       what it does: on in TEXT or the colour of its part; off, or a value that does nothing, in OFF;
-                on but without effect now (bypassed, not in use) faded()
-    control     whether it can be used: an outline (BORDER), or for a field (CELL: a stepper, a cell) its arrows
-                (SPIN), and a face under the mouse; neither where another setting fixes it; unusable() where it
-                cannot be used now
-    attention   WARN, BAD, GOOD: over the colour of the value
-    choice      what is chosen (ACCENT: the line under the tab, the dot, the open panel); what is selected, on
-                SELECTION; the cell where the keys work in its channel's colour (focus())
-Further rules: frame(), the frame of what a handle changes; veil(), over what is out of reach."""
+A control answers five questions, each in a channel of its own:
+    kind        what is it?                 its form: an action a box with a face (RAISED); a switch a pill with
+                                            a dot; an option a track with a knob; segments boxes side by side; a
+                                            field a face (CELL) with arrows (SPIN); a tab; a popup a face (PANEL)
+                                            with an outline (EDGE), without a shadow
+    control     can I use it?               the cursor, a face under the mouse (RAISED), the arrows; fixed by
+                                            another setting: neither; not now: unusable() over all of it, its
+                                            value still showing
+    value       what does it do?            its content and its outline: on in TEXT or the colour of its part,
+                                            the outline lit (SECONDARY or that colour); off, or a value that does
+                                            nothing, in OFF, the outline quiet (RIM); on but without effect now
+                                            faded(), the outline dashed; of the values shown together, the one
+                                            that holds in bold. What a panel shows (its page, a filter) is a
+                                            value: a Segmented, not a tab
+    attention   is there something to know? WARN, BAD (also as a frame of 2 px), GOOD, over the value's colour
+    place       where am I?                 ACCENT as a mark (the line under the tab, the bar of a side tab); what
+                                            is selected on SELECTION; the cell where the keys work (focus())
+RAISED is only kind and control. Further rules: frame(), the frame of what a handle changes; veil(), over what is
+out of reach."""
 
 import functools
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPainterPath, QPalette, QPen
-from PySide6.QtWidgets import QProxyStyle, QStyle
+from PySide6.QtWidgets import QProxyStyle, QStyle, QWidget
 
 HUE, CHROMA = 248, 0.006          # the ladder of neutrals, in OKLCH
 
@@ -106,9 +116,11 @@ OFF = oklch(0.696)                # a setting that is off, a part out of the pat
 # lines
 BORDER = oklch(0.549)             # the outline of a control: 3:1 on every ground at rest
 REFERENCE = BORDER                # a line to read values against: the 0 dB line
+EDGE = oklch(0.45)                # the outline of a popup, round its face (PANEL): where it ends
 GRID = oklch(0.35)                # what separates: lines between panels, round a tooltip
+RIM = GRID                        # the quiet outline of what is off, and of an action
 DISPLAY_GRID = oklch(0.31)        # the grid of a graph
-ACCENT = LABEL                    # what is chosen: the tab, the preset, the open panel; no part of the sound
+ACCENT = LABEL                    # where one is: the line under the tab, the bar of the open side tab
 SELECTION = oklch(0.38)           # the ground of what is selected: a menu item, text, a row; every colour of text 4.5:1
 UNUSABLE_LC = 30                  # APCA Lc of TEXT made unusable, on PANEL
 FADED_RATIO = 4.5                 # WCAG ratio of a colour faded, on RAISED
@@ -188,11 +200,15 @@ def frame(color):
 
 
 def _outline(painter, rect, option, radius=2.0):
-    """The outline of a control Qt draws, as the outline of a control here: BORDER, SECONDARY under the mouse."""
-    color = SECONDARY if option.state & QStyle.State_MouseOver else BORDER
+    """The outline of a control Qt draws, as the outline of a control here: BORDER, SECONDARY under the mouse;
+    without an option, a popup's: EDGE."""
+    color = EDGE
+    if option is not None:
+        color = SECONDARY if option.state & QStyle.State_MouseOver else BORDER
+        color = color if option.state & QStyle.State_Enabled else unusable(color)
     painter.save()
     painter.setRenderHint(QPainter.Antialiasing)
-    painter.setPen(QPen(color if option.state & QStyle.State_Enabled else unusable(color), 1))
+    painter.setPen(QPen(color, 1))
     painter.setBrush(Qt.NoBrush)
     painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
     painter.restore()
@@ -222,13 +238,18 @@ def _check_box(painter, option):
 
 class _Style(QProxyStyle):
     """Fusion, with each tooltip waiting for the mouse to rest, also right after another: using the controls does not
-    bring up one tooltip after the other. The check box, and the outline of a line edit, combo box, push button and
-    scroll bar handle, as the controls here."""
+    bring up one tooltip after the other. The check box, and the outline of a line edit, combo box, push button,
+    scroll bar handle and popup, as the controls here."""
 
     def styleHint(self, hint, option=None, widget=None, data=None):
         if hint == QStyle.SH_ToolTip_FallAsleepDelay:
             return 0
         return super().styleHint(hint, option, widget, data)
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric == QStyle.PM_MenuPanelWidth:
+            return 1                             # the items inside the outline, also the one under the mouse
+        return super().pixelMetric(metric, option, widget)
 
     def drawPrimitive(self, element, option, painter, widget=None):
         if element == QStyle.PE_IndicatorCheckBox:
@@ -237,6 +258,10 @@ class _Style(QProxyStyle):
         super().drawPrimitive(element, option, painter, widget)
         if element in (QStyle.PE_FrameLineEdit, QStyle.PE_PanelButtonCommand):
             _outline(painter, option.rect, option)
+        elif element in (QStyle.PE_FrameMenu, QStyle.PE_PanelMenu):
+            if element == QStyle.PE_PanelMenu:
+                painter.fillRect(option.rect, PANEL)
+            _outline(painter, option.rect, None, 0)
 
     def drawComplexControl(self, control, option, painter, widget=None):
         super().drawComplexControl(control, option, painter, widget)
@@ -246,8 +271,23 @@ class _Style(QProxyStyle):
             _outline(painter, self.subControlRect(control, option, QStyle.SC_ScrollBarSlider, widget), option, 0)
 
 
+class _Popups(QObject):
+    """A popup window (a menu, the list of a combo box) without the drop shadow of the platform: its outline
+    shows where it ends."""
+
+    def eventFilter(self, obj, e):
+        if (e.type() == QEvent.Polish and isinstance(obj, QWidget) and obj.isWindow()
+                and obj.windowType() == Qt.Popup and not obj.testAttribute(Qt.WA_WState_Created)):
+            obj.setWindowFlags(obj.windowFlags() | Qt.NoDropShadowWindowHint)
+        return False
+
+
+_POPUPS = _Popups()
+
+
 def apply(app):
     app.setStyle(_Style("Fusion"))
+    app.installEventFilter(_POPUPS)                     # once: Qt keeps one entry per filter
     p = QPalette()
     p.setColor(QPalette.Window, BACKGROUND)
     p.setColor(QPalette.WindowText, TEXT)
@@ -283,7 +323,7 @@ def apply(app):
                                   background: %(cell)s; }
         QRadioButton::indicator:hover { border-color: %(label)s; }
         QRadioButton::indicator:checked { background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
-            stop: 0 %(accent)s, stop: 0.45 %(accent)s, stop: 0.55 %(cell)s, stop: 1 %(cell)s); }
+            stop: 0 %(text)s, stop: 0.45 %(text)s, stop: 0.55 %(cell)s, stop: 1 %(cell)s); }
     """ % dict(text=TEXT.name(), panel=PANEL.name(), grid=GRID.name(), label=LABEL.name(), accent=ACCENT.name(),
                unusable=unusable(LABEL).name(), border=BORDER.name(), cell=CELL.name(),
                background=BACKGROUND.name(), pad=HEADER_PADDING, tab_line=TAB_LINE))
