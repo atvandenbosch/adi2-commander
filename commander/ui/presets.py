@@ -190,7 +190,7 @@ class NameEditor(QLineEdit):
         self.inputRejected.connect(self.explain)
         self.setStyleSheet("QLineEdit { background: %s; color: %s; border: 1px solid %s; padding: 0 3px; }"
                            " QLineEdit:focus { border-color: %s; }"
-                           % (theme.CELL.name(), theme.TEXT.name(), theme.GRID.name(), theme.ACCENT.name()))
+                           % (theme.CELL.name(), theme.TEXT.name(), theme.BORDER.name(), theme.ACCENT.name()))
 
     def explain(self):
         """A key was refused: say why, at the field."""

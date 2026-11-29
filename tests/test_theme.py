@@ -1,11 +1,18 @@
 """The colours against the norms of commander.ui.theme: per role, on every ground it stands on; every colour there has
 a norm here, or is exempt."""
 
+import os
 import unittest
 
-from PySide6.QtGui import QColor
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from commander.ui import theme as T
+from PySide6.QtGui import QColor, QPalette                    # noqa: E402
+from PySide6.QtWidgets import QApplication, QCheckBox, QStyle, QStyleOptionButton   # noqa: E402
+
+from commander.ui import theme as T                           # noqa: E402
+
+app = QApplication.instance() or QApplication([])
+T.apply(app)
 
 AT_REST = {"DISPLAY": T.DISPLAY, "BACKGROUND": T.BACKGROUND, "PANEL": T.PANEL}   # CELL and CHOSEN are PANEL
 FACES = dict(AT_REST, RAISED=T.RAISED)
@@ -15,6 +22,7 @@ LINES = {"BORDER": AT_REST, "ACCENT": AT_REST, "REFERENCE": {"DISPLAY": T.DISPLA
 PARTS = {"LEFT": T.LEFT, "RIGHT": T.RIGHT, "SHARED": T.SHARED, "BT": T.BT, "LOUDNESS": T.LOUDNESS}
 SIGNS = {"WARN": T.WARN, "GOOD": T.GOOD, "SENT": T.SENT, "RECEIVED": T.RECEIVED}
 FRAMES = {"BAD"}                                 # read-back differs: a frame of 2 px, 3:1
+SELECTED = {"TEXT": T.TEXT, "SECONDARY": T.SECONDARY, "SENT": T.SENT, "RECEIVED": T.RECEIVED, "WARN": T.WARN}
 EXEMPT = {"GRID", "DISPLAY_GRID"}                # lines that only separate
 
 
@@ -41,11 +49,11 @@ class Norms(unittest.TestCase):
 
     def test_every_colour_has_a_norm_or_is_exempt(self):
         colours = {name for name, value in vars(T).items() if isinstance(value, QColor)}
-        covered = GROUNDS | set(TEXT_LC) | set(LINES) | set(PARTS) | set(SIGNS) | FRAMES | EXEMPT
+        covered = GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | set(PARTS) | set(SIGNS) | FRAMES | EXEMPT
         self.assertEqual(colours, covered)
 
     def test_the_neutrals_are_steps_on_the_ladder(self):
-        for name in GROUNDS | set(TEXT_LC) | set(LINES) | EXEMPT:
+        for name in GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | EXEMPT:
             with self.subTest(name):
                 lightness, a, b = T._oklab(getattr(T, name))
                 _, step_a, step_b = T._oklab(T.oklch(lightness))
@@ -98,6 +106,32 @@ class Norms(unittest.TestCase):
         grounds = {name + suffix: T.focus(c, chosen) for name, c in PARTS.items()
                    for suffix, chosen in (("", False), (" chosen", True))}
         self.check({"TEXT": T.TEXT}, grounds, 4.5)
+
+    def test_text_on_the_selection(self):
+        self.check(SELECTED, {"SELECTION": T.SELECTION}, 4.5)
+        self.check({"TEXT": T.TEXT}, {"SELECTION": T.SELECTION}, lc=75)
+
+    def test_the_palette_is_of_the_theme(self):
+        colours = {value.name() for value in vars(T).values() if isinstance(value, QColor)}
+        palette = app.palette()
+        for role in ("Window", "WindowText", "Base", "AlternateBase", "Text", "Button", "ButtonText", "ToolTipBase",
+                     "ToolTipText", "Highlight", "HighlightedText", "PlaceholderText", "Light", "Midlight", "Mid",
+                     "Dark", "Shadow"):
+            with self.subTest(role):
+                self.assertIn(palette.color(QPalette.Active, getattr(QPalette, role)).name(), colours)
+        self.assertEqual(palette.color(QPalette.Highlight), T.SELECTION)
+        for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+            self.assertEqual(palette.color(QPalette.Disabled, role), T.unusable(T.TEXT))
+
+    def test_a_check_box_has_the_outline_of_a_control(self):
+        box = QCheckBox("Include Bass/Treble")
+        box.resize(box.sizeHint())
+        option = QStyleOptionButton()
+        box.initStyleOption(option)
+        r = box.style().subElementRect(QStyle.SE_CheckBoxIndicator, option, box)
+        image = box.grab().toImage()
+        ratio = box.devicePixelRatioF()
+        self.assertEqual(image.pixelColor(int(r.left() * ratio), int(r.center().y() * ratio)).name(), T.BORDER.name())
 
     def test_unusable_is_seen_not_read(self):
         lc = T.apca(T.unusable(T.TEXT), T.PANEL)

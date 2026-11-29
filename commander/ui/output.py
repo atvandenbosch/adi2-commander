@@ -107,7 +107,7 @@ class RangeSlider(QWidget):
         on, cy = self.isEnabled(), self.height() / 2
         x0, x1, xa, xb = self.x_of(self.lo), self.x_of(self.hi), self.x_of(fill_from), self.x_of(fill_to)
         p.setPen(Qt.NoPen)
-        p.setBrush(theme.GRID)
+        p.setBrush(theme.BORDER)
         p.drawRoundedRect(QRectF(x0, cy - self.TRACK / 2, x1 - x0, self.TRACK), self.TRACK / 2, self.TRACK / 2)
         p.setBrush(theme.SECONDARY if on else theme.unusable(theme.SECONDARY))
         p.drawRect(QRectF(min(xa, xb), cy - self.TRACK / 2, abs(xb - xa), self.TRACK))

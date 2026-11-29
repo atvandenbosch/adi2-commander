@@ -15,14 +15,15 @@ A control shows four things, each in a channel of its own:
     control     whether it can be used: an outline (BORDER) and a face under the mouse; neither where another
                 setting fixes it; unusable() where it cannot be used now
     attention   WARN, BAD, GOOD: over the colour of the value
-    choice      what is chosen (ACCENT: the line under the tab, the dot, the open panel); the cell where the keys
-                work in its channel's colour (focus())
+    choice      what is chosen (ACCENT: the line under the tab, the dot, the open panel); what is selected, on
+                SELECTION; the cell where the keys work in its channel's colour (focus())
 Further rules: frame(), the frame of what a handle changes; veil(), over what is out of reach."""
 
 import functools
 import math
 
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QProxyStyle, QStyle
 
 HUE, CHROMA = 248, 0.006          # the ladder of neutrals, in OKLCH
@@ -107,6 +108,7 @@ REFERENCE = BORDER                # a line to read values against: the 0 dB line
 GRID = oklch(0.35)                # what separates: lines between panels, round a tooltip
 DISPLAY_GRID = oklch(0.31)        # the grid of a graph
 ACCENT = LABEL                    # what is chosen: the tab, the preset, the open panel; no part of the sound
+SELECTION = oklch(0.38)           # the ground of what is selected: a menu item, text, a row; every colour of text 4.5:1
 UNUSABLE_LC = 30                  # APCA Lc of TEXT made unusable, on PANEL
 FADED_RATIO = 4.5                 # WCAG ratio of a colour faded, on RAISED
 FRAME_RATIO = 3.0                 # WCAG ratio of the frame of what a handle changes, on CELL
@@ -184,14 +186,63 @@ def frame(color):
     return QColor(_frame(color.getRgb()[:3]))
 
 
+def _outline(painter, rect, option, radius=2.0):
+    """The outline of a control Qt draws, as the outline of a control here: BORDER, SECONDARY under the mouse."""
+    color = SECONDARY if option.state & QStyle.State_MouseOver else BORDER
+    painter.save()
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(color if option.state & QStyle.State_Enabled else unusable(color), 1))
+    painter.setBrush(Qt.NoBrush)
+    painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+    painter.restore()
+
+
+def _check_box(painter, option):
+    """A check box: the outline of a control on CELL, the check in the option's Text colour."""
+    usable = (lambda c: c) if option.state & QStyle.State_Enabled else unusable
+    r = QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5)
+    painter.save()
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setBrush(CELL)
+    painter.setPen(QPen(usable(SECONDARY if option.state & QStyle.State_MouseOver else BORDER), 1))
+    painter.drawRoundedRect(r, 2, 2)
+    mark = usable(option.palette.color(QPalette.Text))
+    if option.state & QStyle.State_On:
+        path = QPainterPath(QPointF(r.left() + r.width() * 0.22, r.top() + r.height() * 0.52))
+        path.lineTo(QPointF(r.left() + r.width() * 0.42, r.top() + r.height() * 0.72))
+        path.lineTo(QPointF(r.left() + r.width() * 0.78, r.top() + r.height() * 0.3))
+        painter.strokePath(path, QPen(mark, 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    elif option.state & QStyle.State_NoChange:
+        y = r.center().y()
+        painter.setPen(QPen(mark, 1.6, Qt.SolidLine, Qt.RoundCap))
+        painter.drawLine(QPointF(r.left() + r.width() * 0.25, y), QPointF(r.right() - r.width() * 0.25, y))
+    painter.restore()
+
+
 class _Style(QProxyStyle):
     """Fusion, with each tooltip waiting for the mouse to rest, also right after another: using the controls does not
-    bring up one tooltip after the other."""
+    bring up one tooltip after the other. The check box, and the outline of a line edit, combo box, push button and
+    scroll bar handle, as the controls here."""
 
     def styleHint(self, hint, option=None, widget=None, data=None):
         if hint == QStyle.SH_ToolTip_FallAsleepDelay:
             return 0
         return super().styleHint(hint, option, widget, data)
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element == QStyle.PE_IndicatorCheckBox:
+            _check_box(painter, option)
+            return
+        super().drawPrimitive(element, option, painter, widget)
+        if element in (QStyle.PE_FrameLineEdit, QStyle.PE_PanelButtonCommand):
+            _outline(painter, option.rect, option)
+
+    def drawComplexControl(self, control, option, painter, widget=None):
+        super().drawComplexControl(control, option, painter, widget)
+        if control == QStyle.CC_ComboBox and option.frame:
+            _outline(painter, option.rect, option)
+        elif control == QStyle.CC_ScrollBar:
+            _outline(painter, self.subControlRect(control, option, QStyle.SC_ScrollBarSlider, widget), option, 0)
 
 
 def apply(app):
@@ -206,9 +257,12 @@ def apply(app):
     p.setColor(QPalette.ButtonText, TEXT)
     p.setColor(QPalette.ToolTipBase, PANEL)
     p.setColor(QPalette.ToolTipText, TEXT)
-    p.setColor(QPalette.Highlight, ACCENT.darker(160))
+    p.setColor(QPalette.Highlight, SELECTION)
     p.setColor(QPalette.HighlightedText, TEXT)
     p.setColor(QPalette.PlaceholderText, SECONDARY)
+    for role, color in ((QPalette.Light, RAISED), (QPalette.Midlight, RAISED), (QPalette.Mid, BACKGROUND),
+                        (QPalette.Dark, BACKGROUND), (QPalette.Shadow, DISPLAY)):   # as Fusion shades from them
+        p.setColor(role, color)
     for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
         p.setColor(QPalette.Disabled, role, unusable(TEXT))
     app.setPalette(p)

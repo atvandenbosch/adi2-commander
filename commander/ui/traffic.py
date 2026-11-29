@@ -298,10 +298,6 @@ class TrafficPanel(QWidget):
         self.view = QTableView()
         self.view.setModel(self.model)
         self.view.setItemDelegate(KeepColor(self.view))
-        selection = self.view.palette()                  # dark enough for the colours of the rows to stay apart
-        for group in (QPalette.Active, QPalette.Inactive):
-            selection.setColor(group, QPalette.Highlight, theme.BORDER)
-        self.view.setPalette(selection)
         self.view.setFont(theme.mono_font(FONT))
         self.view.setShowGrid(False)
         self.view.setWordWrap(False)
