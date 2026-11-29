@@ -1321,7 +1321,7 @@ class MainWindow(QMainWindow):
                   if l != left and self.session.controls(o) and s.get((l, P.EQ_PRESET_SELECT)) == row.value]
         stored, load_bt = self.session.slots.get(row.slot), s.get(self.session.at((left, P.LOAD_BT))) == 1
         row.show_actions(actions(row.value, stored, name, load_bt, s.get((left, P.EQ_PRESET_SELECT)) == row.value,
-                                 others, P.has_bt(out)))
+                                 others, P.has_bt(out), s.get((left, P.BT_ENABLE)) == 1))
         if row.previewable:
             self.preview.show_preset(row.value, stored, load_bt, self.graph.fs, P.has_bt(out))
 

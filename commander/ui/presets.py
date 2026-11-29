@@ -127,9 +127,9 @@ def store_tip(slot, stored, output, others, bt=True):
     return "\n".join(lines)
 
 
-def select_tip(value, used, current, output, load_bt, bt=True):
+def select_tip(value, used, current, output, load_bt, bt=True, bt_on=False):
     """What Select does on this output, a line each. value: its EQ Preset Select value; bt: this output has
-    Bass/Treble (the input has none)."""
+    Bass/Treble (the input has none); bt_on: its Bass/Treble is on."""
     clear = value in BUILT_IN
     if clear:
         first = (RUMBLE_LOAD if value == RUMBLE else FACTORY) % output
@@ -144,25 +144,27 @@ def select_tip(value, used, current, output, load_bt, bt=True):
     if not load_bt:
         second = "Bass/Treble stays as it is: Load Bass/Treble with preset is off."
     elif clear or not used:
-        second = "Bass/Treble 0 dB and switched on: Load Bass/Treble with preset is on."
+        second = (("Bass/Treble goes to 0 dB" if bt_on else "It also switches Bass/Treble on, at 0 dB")
+                  + ": Load Bass/Treble with preset is on.")
     else:
         second = "Its Bass/Treble comes along: Load Bass/Treble with preset is on."
     return first + "\n" + second
 
 
-def actions(value, stored, output, load_bt, current, others=(), has_bt=True):
+def actions(value, stored, output, load_bt, current, others=(), has_bt=True, bt_on=False):
     """What a row's actions are now: {'select': (enabled, tooltip, warns), 'edit' and 'store': None where the row has
     none, else (enabled, tooltip)}. value: its EQ Preset Select value; stored: the slot as read, None while not read
     (else not used); output: the name of this output; load_bt: Load Bass/Treble with preset on this output;
     current: selected on this output; others: the other outputs a slot is selected on; has_bt: this output has
-    Bass/Treble (the input has none)."""
+    Bass/Treble (the input has none); bt_on: its Bass/Treble is on. Select is amber where it switches Bass/Treble
+    on."""
     if value in (MANUAL, TEMP):
         return {"select": (True, OWN % (P.SOURCES[value], output), False), "edit": None, "store": None}
     clear = value in BUILT_IN
     known = clear or stored is not None
     used = not clear and known and stored["used"]
-    select = (known, select_tip(value, used, current, output, load_bt, has_bt) if known else NOT_READ,
-              known and not used and load_bt and has_bt)        # the factory state: Bass/Treble switched on
+    select = (known, select_tip(value, used, current, output, load_bt, has_bt, bt_on) if known else NOT_READ,
+              known and not used and load_bt and has_bt and not bt_on)   # the factory state: Bass/Treble on
     if clear:
         return {"select": select, "edit": None, "store": None}
     return {"select": select,

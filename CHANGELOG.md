@@ -26,6 +26,8 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - A setting that is on has a light outline, one that is off a quiet one; only a button has a face. Menus and
   lists have an outline instead of a shadow.
 - Presets: a double click also selects an unused preset. Where Select is amber, it takes a click on Select.
+- Presets: Select on Clear, Rumble or an unused preset is amber only where it switches Bass/Treble on, and its
+  tooltip says so.
 
 ### Fixed
 

@@ -327,7 +327,15 @@ class Preview(WindowTest):
         self.session.set((4, P.LOAD_BT), 1)
         self.settle()
         self.assertTrue(self.amber(row.select))
-        self.assertIn("Bass/Treble 0 dB and switched on", row.select.toolTip())
+        self.assertTrue(row.select.toolTip().endswith(
+            "\nIt also switches Bass/Treble on, at 0 dB: Load Bass/Treble with preset is on."))
+        self.session.set((4, P.BT_ENABLE), 1)                                 # on already: it goes to 0 dB
+        self.settle()
+        self.assertFalse(self.amber(row.select))
+        self.assertTrue(row.select.toolTip().endswith(
+            "\nBass/Treble goes to 0 dB: Load Bass/Treble with preset is on."))
+        self.session.set((4, P.BT_ENABLE), 0)
+        self.settle()
         QTest.mouseClick(row.select, Qt.LeftButton)
         self.settle()
         self.assertEqual(self.sim.state[(4, 28)], CLEAR)
