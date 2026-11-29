@@ -341,7 +341,8 @@ def segment_path(rect, radius, left, right):
 class Segmented(QWidget):
     """A choice between ways of doing one thing, side by side as one control: the chosen one raised and lit, the
     others flat. Neutral grey, as an Option: it is no part of the sound. A click on another emits changed with its
-    index; set_current does not. padding: of each name, as in a style sheet."""
+    index; set_current does not. padding: of each name, as in a style sheet. Each name has the width of its bold, so
+    that nothing moves when the choice does."""
 
     changed = Signal(int)
 
@@ -360,6 +361,12 @@ class Segmented(QWidget):
             b.clicked.connect(lambda _=False, i=i: self._clicked(i))
             lay.addWidget(b)
             self.buttons.append(b)
+        for i, b in enumerate(self.buttons):
+            widths = []
+            for on in (True, False):
+                b.setStyleSheet(self._sheet(i, on))
+                widths.append(b.sizeHint().width())
+            b.setMinimumWidth(max(widths))
         self.current = 0
         self._style()
 
@@ -378,22 +385,22 @@ class Segmented(QWidget):
             self.changed.emit(i)
         self._style()
 
-    def _style(self):
-        last = len(self.buttons) - 1
-        for i, b in enumerate(self.buttons):
-            on = i == self.current
-            b.setChecked(on)
-            left = "3px" if i == 0 else "0"
-            right = "3px" if i == last else "0"
-            color = theme.TEXT if on else theme.OFF if b.isEnabled() else theme.unusable(theme.OFF)
-            b.setStyleSheet(
-                "QPushButton { color: %s; background: %s; border: 1px solid %s; padding: %s; font-size: 9pt;"
+    def _sheet(self, i, on):
+        left = "3px" if i == 0 else "0"
+        right = "3px" if i == len(self.buttons) - 1 else "0"
+        color = theme.TEXT if on else theme.OFF if self.buttons[i].isEnabled() else theme.unusable(theme.OFF)
+        return ("QPushButton { color: %s; background: %s; border: 1px solid %s; padding: %s; font-size: 9pt;"
                 " border-top-left-radius: %s; border-bottom-left-radius: %s; border-top-right-radius: %s;"
                 " border-bottom-right-radius: %s; %s }"
                 " QPushButton:hover { background: %s; }"
                 % (color.name(), (theme.RAISED if on else theme.PANEL).name(),
                    (theme.ACCENT if on else theme.BORDER).name(), self.padding, left, left, right, right,
                    "font-weight: bold;" if on else "", theme.RAISED.name()))
+
+    def _style(self):
+        for i, b in enumerate(self.buttons):
+            b.setChecked(i == self.current)
+            b.setStyleSheet(self._sheet(i, i == self.current))
 
 
 class Stepper(QWidget):

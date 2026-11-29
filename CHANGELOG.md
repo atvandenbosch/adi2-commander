@@ -27,6 +27,8 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 ### Fixed
 
 - Choosing Analog In leaves the tabs and the top bar as they are.
+- A row of choices (Map and Fit, the pages under DEVICE, the filters of MIDI traffic) keeps its names in place when
+  another is chosen.
 
 ## [0.3.0] - 2026-11-21
 

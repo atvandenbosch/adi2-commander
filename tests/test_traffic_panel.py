@@ -68,6 +68,15 @@ class Panel(WindowTest):
         self.spin(20)
         self.assertEqual(left(self.win.input_area) - right(tabs), gap)
 
+    def test_its_choices_stay_where_they_are_as_the_choice_moves(self):
+        self.open()
+        for choice in (self.panel.shown, self.panel.way):
+            places = [b.geometry() for b in choice.buttons]
+            for b in choice.buttons:
+                QTest.mouseClick(b, Qt.LeftButton)
+                self.spin(20)
+                self.assertEqual([b.geometry() for b in choice.buttons], places)
+
     def test_closing_hides_its_tab(self):
         self.open()
         QTest.mouseClick(self.win.traffic_tab, Qt.LeftButton)
