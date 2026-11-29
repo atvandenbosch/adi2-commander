@@ -562,6 +562,20 @@ class Window(WindowTest):
         self.spin(1000)
         self.assertEqual(marked(), [False, False, False])                        # no device, no dot
 
+    def test_the_top_bar_stays_as_it_is_on_every_tab(self):
+        """Also on Analog In, which has no volume section: its room stays empty."""
+        def top_bar():
+            tabs = self.win.tabs
+            return ([tabs.tabRect(i) for i in range(tabs.count()) if tabs.isTabVisible(i)],
+                    tabs.geometry(), self.win.more.geometry(), self.win.volume_section.geometry())
+        shown = [i for i in range(self.win.tabs.count()) if self.win.open_tab(i)]
+        self.assertGreater(len(shown), 1)
+        first = top_bar()
+        for i in shown:
+            self.win.tabs.setCurrentIndex(i)
+            self.spin(50)
+            self.assertEqual(top_bar(), first, self.win.tabs.tabText(i))
+
     def test_extra_width_goes_to_the_graph(self):
         def sizes():
             table = self.win.band_views[0]
@@ -707,6 +721,8 @@ class ProWindow(WindowTest):
     settings grey, not to be opened."""
 
     model = PRO
+
+    test_the_top_bar_stays_as_it_is_on_every_tab = Window.test_the_top_bar_stays_as_it_is_on_every_tab
 
     def notices(self, dialogs):
         return [d for d in dialogs if isinstance(d, UntestedBox)]
@@ -1016,6 +1032,7 @@ class Pro24Window(WindowTest):
     model = PRO_24
 
     bypassed_by_the_input = ProWindow.bypassed_by_the_input
+    test_the_top_bar_stays_as_it_is_on_every_tab = Window.test_the_top_bar_stays_as_it_is_on_every_tab
 
     def test_se_in_the_title(self):
         self.spin(1000)                                               # the revision: in the status message

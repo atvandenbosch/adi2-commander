@@ -296,6 +296,9 @@ class MainWindow(QMainWindow):
         top.addSpacing(SECTION_GAP)
         self.volume_section = VolumeSection(session, self.marks)
         self.volume_section.rearranged.connect(self.fit_tabs)
+        policy = self.volume_section.sizePolicy()        # hidden on Analog In: its room stays, the tabs as they are
+        policy.setRetainSizeWhenHidden(True)
+        self.volume_section.setSizePolicy(policy)
         self.fit_tabs()
         top.addWidget(self.volume_section, 1, Qt.AlignVCenter)
         top.addSpacing(INNER_GAP)

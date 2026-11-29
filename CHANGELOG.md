@@ -21,6 +21,10 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
   takes a line of its own.
 - Import: Fit searches longer and finds closer settings more often.
 
+### Fixed
+
+- Choosing Analog In leaves the tabs and the top bar as they are.
+
 ## [0.3.0] - 2026-11-21
 
 ### Added
