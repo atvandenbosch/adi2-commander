@@ -25,6 +25,7 @@ SIGNS = {"WARN": T.WARN, "GOOD": T.GOOD, "SENT": T.SENT, "RECEIVED": T.RECEIVED}
 FRAMES = {"BAD"}                                 # read-back differs: a frame of 2 px, 3:1
 SELECTED = {"TEXT": T.TEXT, "SECONDARY": T.SECONDARY, "SENT": T.SENT, "RECEIVED": T.RECEIVED, "WARN": T.WARN}
 EXEMPT = {"GRID", "DISPLAY_GRID", "RIM", "EDGE"}         # lines that only separate; quiet outlines (off, a popup)
+BESIDE = {"PART_OFF"}                            # off beside a part in its colour: 3:1, Lc 30 below every part
 
 
 class Measures(unittest.TestCase):
@@ -50,11 +51,12 @@ class Norms(unittest.TestCase):
 
     def test_every_colour_has_a_norm_or_is_exempt(self):
         colours = {name for name, value in vars(T).items() if isinstance(value, QColor)}
-        covered = GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | set(PARTS) | set(SIGNS) | FRAMES | EXEMPT
+        covered = (GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | set(PARTS) | set(SIGNS) | FRAMES | EXEMPT
+                   | BESIDE)
         self.assertEqual(colours, covered)
 
     def test_the_neutrals_are_steps_on_the_ladder(self):
-        for name in GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | EXEMPT:
+        for name in GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | EXEMPT | BESIDE:
             with self.subTest(name):
                 lightness, a, b = T._oklab(getattr(T, name))
                 _, step_a, step_b = T._oklab(T.oklch(lightness))
@@ -77,6 +79,14 @@ class Norms(unittest.TestCase):
     def test_off_apart_from_what_is_on(self):
         for ground in AT_REST.values():
             self.assertGreaterEqual(T.apca(T.TEXT, ground) - T.apca(T.OFF, ground), 40)
+
+    def test_a_part_off_apart_from_the_parts_on(self):
+        self.check({name: getattr(T, name) for name in BESIDE}, AT_REST, 3.0)
+        for name in BESIDE:
+            for part, color in PARTS.items():
+                for ground_name, ground in AT_REST.items():
+                    with self.subTest(name, part=part, on=ground_name):
+                        self.assertGreaterEqual(T.apca(color, ground) - T.apca(getattr(T, name), ground), 30)
 
     def test_lines(self):
         for name, grounds in LINES.items():

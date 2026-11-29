@@ -20,10 +20,12 @@ A control answers five questions, each in a channel of its own:
                                             value still showing
     value       what does it do?            its content and its outline: on in TEXT or the colour of its part,
                                             the outline lit (SECONDARY or that colour); off, or a value that does
-                                            nothing, in OFF, the outline quiet (RIM); on but without effect now
-                                            faded(), the outline dashed; of the values shown together, the one
-                                            that holds in bold. What a panel shows (its page, a filter) is a
-                                            value: a Segmented, not a tab
+                                            nothing, in OFF, the outline quiet (RIM); a part that is off in a
+                                            control that is on (a channel in EQ L R) in PART_OFF, apart from the
+                                            colours of the parts; on but without effect now faded(), the outline
+                                            dashed; of the values shown together, the one that holds in bold.
+                                            What a panel shows (its page, a filter) is a value: a Segmented, not
+                                            a tab
     attention   is there something to know? WARN, BAD (also as a frame of 2 px), GOOD, over the value's colour
     place       where am I?                 ACCENT as a mark (the line under the tab, the bar of a side tab); what
                                             is selected on SELECTION; the cell where the keys work (focus())
@@ -116,6 +118,8 @@ OFF = oklch(0.696)                # a setting that is off, a part out of the pat
 # lines
 BORDER = oklch(0.549)             # the outline of a control: 3:1 on every ground at rest
 REFERENCE = BORDER                # a line to read values against: the 0 dB line
+PART_OFF = BORDER                 # a part that is off in a control that is on, beside a part in its colour: a channel
+                                  # in EQ L R; 3:1 at rest, Lc 30 below every colour of a part
 EDGE = oklch(0.45)                # the outline of a popup, round its face (PANEL): where it ends
 GRID = oklch(0.35)                # what separates: lines between panels, round a tooltip
 RIM = GRID                        # the quiet outline of what is off, and of an action

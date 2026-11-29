@@ -801,7 +801,8 @@ class VolumeSection(QWidget):
         eq, bt, loudness = self.sound.items
         keys = self.eq_keys()
         eq_on, dual = [ready and s.get(k) == 1 for k in keys], len(keys) == 2
-        sides = [color(side_color(side, dual), o) for side, o in enumerate(eq_on)]
+        sides = [color(side_color(side, dual), True) if o else theme.PART_OFF if any(eq_on) else theme.OFF
+                 for side, o in enumerate(eq_on)]
         if self.sound.stage:
             runs = [("E", sides[0]), ("Q", sides[-1])]
         else:

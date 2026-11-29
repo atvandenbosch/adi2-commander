@@ -471,9 +471,11 @@ class VolumeSection(WindowTest):
         self.session.set((5, P.EQ_ENABLE), 0)
         self.settle()
         self.assertIn("EQ: left on, right off", self.eq.toolTip())
+        self.assertEqual(self.eq.runs[2], ("R", theme.PART_OFF))                # off beside one in its colour
         QTest.mouseClick(self.eq, Qt.LeftButton)
         self.settle()
         self.assertEqual((eq(), self.eq.on), ((0, 0), False))
+        self.assertEqual([c for _, c in self.eq.runs], [theme.OFF] * 3)        # all off, as any segment off
         QTest.mouseClick(self.eq, Qt.LeftButton)
         self.settle()
         self.assertEqual(eq(), (1, 1))
@@ -520,7 +522,7 @@ class VolumeSection(WindowTest):
         self.assertEqual(self.eq.runs, [("E", left), ("Q", right)])             # the left channel, the right
         self.session.set((5, P.EQ_ENABLE), 0)
         self.settle()
-        self.assertEqual(self.eq.runs, [("E", left), ("Q", theme.OFF)])
+        self.assertEqual(self.eq.runs, [("E", left), ("Q", theme.PART_OFF)])
         self.assertIn("EQ: left on, right off", self.eq.toolTip())
         self.sim.front_panel([(*P.dual_eq_key(3), 0)])                          # Dual EQ off: one for both
         self.spin(100)
