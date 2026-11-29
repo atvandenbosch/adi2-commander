@@ -31,21 +31,22 @@ ACTION_STYLE = ("QPushButton { color: %(text)s; background: %(raised)s; border: 
                 " QPushButton:disabled { color: %(disabled)s; background: %(panel)s; border-color: %(grid)s; }"
                 % dict(text=theme.BUTTON_TEXT.name(), raised=theme.RAISED.name(), border=theme.BORDER.name(),
                        lit=theme.TEXT.name(), dim=theme.SECONDARY.name(), panel=theme.PANEL.name(),
-                       disabled=theme.DISABLED.name(), grid=theme.GRID.name()))
+                       disabled=theme.unusable(theme.BUTTON_TEXT).name(),
+                       grid=theme.unusable(theme.BORDER).name()))
 
 
 def switch_style(on, color=theme.LEFT, bypassed=False):
     """A switch as a rounded outline: in its colour when on, dim when off; on but bypassed faded and dashed,
     as a curve out of the signal path. Under the mouse only its background lights up: the colour and the dot say
-    what it is and whether it is on, and stay as they are."""
+    what it is and whether it is on, and stay as they are. Unusable, all of it toward its ground."""
     color = theme.faded(color) if on and bypassed else color
+    text, line = (color, color) if on else (theme.OFF, theme.BORDER)
     return ("QPushButton { color: %s; background: %s; border: 1px %s %s; border-radius: 11px;"
             " padding: 3px 6px 3px 8px; font-size: 9pt; }"      # 8 px on both sides: Qt adds 2 after the text
             " QPushButton:hover { background: %s; }"
             " QPushButton:disabled { color: %s; border-color: %s; }"
-            % ((color if on else theme.OFF).name(), theme.PANEL.name(), "dashed" if on and bypassed else "solid",
-               (color if on else theme.GRID).name(), theme.RAISED.name(), theme.DISABLED.name(),
-               theme.GRID.name()))
+            % (text.name(), theme.PANEL.name(), "dashed" if on and bypassed else "solid", line.name(),
+               theme.RAISED.name(), theme.unusable(text).name(), theme.unusable(line).name()))
 
 
 def switch_tip(what, on):
@@ -180,10 +181,11 @@ class Switch(QPushButton):
         self.on = on
         self.setText(self.name)
         color = theme.faded(self.color) if bypassed else self.color
-        self.setIcon(dot_icon(theme.DISABLED if not enabled else color if on else theme.OFF, on))
+        dot = color if on else theme.OFF
+        self.setIcon(dot_icon(dot if enabled else theme.unusable(dot), on))
         self.setEnabled(enabled)
         self.setToolTip(tip + ("\n" + bypassed if on and bypassed else ""))
-        self.setStyleSheet(switch_style(enabled and on, self.color, bool(bypassed)))
+        self.setStyleSheet(switch_style(on, self.color, bool(bypassed)))
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.ClickFocus)
         self.adjustSize()                                # as wide as its name
@@ -297,8 +299,8 @@ class Option(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        off = theme.DISABLED
-        line = (theme.TEXT if self.on else theme.OFF) if self.isEnabled() else off
+        usable = (lambda c: c) if self.isEnabled() else theme.unusable
+        line = usable(theme.TEXT if self.on else theme.OFF)
         top, left, radius = (self.height() - self.TRACK_H) / 2, self.RING + 1, self.TRACK_H / 2
         if self.hasFocus():                          # grey, as the rest: the track keeps showing on or off
             p.setPen(QPen(theme.LABEL, 1))
@@ -314,7 +316,7 @@ class Option(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(line)
         p.drawEllipse(QRectF(x, top + inset, self.KNOB, self.KNOB))
-        p.setPen((theme.TEXT if self.on else theme.LABEL) if self.isEnabled() else off)
+        p.setPen(usable(theme.TEXT if self.on else theme.LABEL))
         p.drawText(QRectF(left + self.TRACK_W + self.GAP, 0, self.width(), self.height()),
                    Qt.AlignVCenter | Qt.AlignLeft, self.name)
 
@@ -383,7 +385,7 @@ class Segmented(QWidget):
             b.setChecked(on)
             left = "3px" if i == 0 else "0"
             right = "3px" if i == last else "0"
-            color = theme.TEXT if on else theme.SECONDARY if b.isEnabled() else theme.DISABLED
+            color = theme.TEXT if on else theme.OFF if b.isEnabled() else theme.unusable(theme.OFF)
             b.setStyleSheet(
                 "QPushButton { color: %s; background: %s; border: 1px solid %s; padding: %s; font-size: 9pt;"
                 " border-top-left-radius: %s; border-bottom-left-radius: %s; border-top-right-radius: %s;"
@@ -523,11 +525,12 @@ class Stepper(QWidget):
             cx, cy, s = box.center().x(), box.center().y(), 3.5
             back, tip = cx - d * s / 2, cx + d * s / 2
             p.setPen(Qt.NoPen)
-            p.setBrush(theme.TEXT if lit else theme.SPIN if self.can_step(d) else theme.SPIN_OFF)
+            p.setBrush(theme.TEXT if lit else theme.SPIN if self.can_step(d) else theme.unusable(theme.SPIN))
             p.drawPolygon([QPointF(back, cy - s), QPointF(back, cy + s), QPointF(tip, cy)])
         if self.value is not None:
-            color = (theme.DISABLED if not self.isEnabled() and not self.held else theme.WARN if self.warned
-                     else theme.OFF if self.value == self.off else theme.faded(theme.TEXT) if self.faded else theme.TEXT)
+            color = (theme.WARN if self.warned else theme.OFF if self.value == self.off
+                     else theme.faded(theme.TEXT) if self.faded else theme.TEXT)
+            color = color if self.isEnabled() or self.held else theme.unusable(color)
             p.setPen(color)
             p.drawText(QRectF(self.ARROW, 0, w - 2 * self.ARROW, h), Qt.AlignCenter, self.text(self.value))
         if self.bad or self.hasFocus():
@@ -626,11 +629,11 @@ class GroupedChoice(Stepper):
         p.fillRect(self.rect(), theme.CELL)
         cx, cy, s = w - self.ARROW / 2, h / 2, 3.5
         p.setPen(Qt.NoPen)
-        p.setBrush(theme.SPIN if self.isEnabled() else theme.SPIN_OFF)
+        p.setBrush(theme.SPIN if self.isEnabled() else theme.unusable(theme.SPIN))
         p.drawPolygon([QPointF(cx - s, cy - s / 2), QPointF(cx + s, cy - s / 2), QPointF(cx, cy + s / 2)])
         if self.value is not None:
-            color = (theme.DISABLED if not self.isEnabled() else theme.faded(theme.TEXT) if self.faded
-                     else theme.TEXT)
+            color = theme.faded(theme.TEXT) if self.faded else theme.TEXT
+            color = color if self.isEnabled() else theme.unusable(color)
             p.setPen(color)
             p.drawText(QRectF(self.ARROW / 2, 0, w - 1.5 * self.ARROW, h), Qt.AlignCenter, self.text(self.value))
         if self.bad or self.hasFocus():

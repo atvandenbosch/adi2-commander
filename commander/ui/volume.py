@@ -351,15 +351,15 @@ class VolumeControl(RangeStepper):
             cx, s = box.center().x(), 3.5
             back, tip = cx - d * s / 2, cx + d * s / 2
             p.setPen(Qt.NoPen)
-            p.setBrush(theme.TEXT if lit else theme.SPIN if self.can_step(d) else theme.SPIN_OFF)
+            p.setBrush(theme.TEXT if lit else theme.SPIN if self.can_step(d) else theme.unusable(theme.SPIN))
             p.drawPolygon([QPointF(back, cy - s), QPointF(back, cy + s), QPointF(tip, cy)])
         x0, x1 = self.x_of(self.floor), self.x_of(P.OUTPUT_RANGES[P.VOLUME][1])
         p.setBrush(theme.BORDER)
         p.drawRoundedRect(QRectF(x0, cy - self.TRACK / 2, x1 - x0, self.TRACK), self.TRACK / 2, self.TRACK / 2)
         if self.value is not None:
-            p.setBrush(theme.SECONDARY if live else theme.DISABLED)
+            p.setBrush(theme.SECONDARY if live else theme.unusable(theme.SECONDARY))
             p.drawRect(QRectF(x0, cy - self.TRACK / 2, self.x_of(self.value) - x0, self.TRACK))
-        p.setPen(QPen(theme.SECONDARY if live else theme.DISABLED, 1))
+        p.setPen(QPen(theme.SECONDARY if live else theme.unusable(theme.SECONDARY), 1))
         for t in self.ticks():
             p.drawLine(QPointF(self.x_of(t), cy - 6), QPointF(self.x_of(t), cy + 6))
         if self._rise is not None:                               # where it is rising to
@@ -368,16 +368,18 @@ class VolumeControl(RangeStepper):
             p.drawEllipse(QPointF(self.x_of(self._rise[0]), cy), self.KNOB / 2 - 1, self.KNOB / 2 - 1)
         if self.value is not None:
             p.setPen(Qt.NoPen)
-            p.setBrush(theme.TEXT if self.isEnabled() else theme.OFF if self.held else theme.DISABLED)
+            p.setBrush(theme.TEXT if self.isEnabled() else theme.SECONDARY if self.held else
+                       theme.unusable(theme.TEXT))
             p.drawEllipse(QPointF(self.x_of(self.value), cy), self.KNOB / 2, self.KNOB / 2)
             field = QRectF(self._right() + self.ARROW + self.GAP, 0, self.value_w, h)
             text, fm = self.text(self.value), QFontMetricsF(self.big)
             base = cy + fm.capHeight() / 2 - 1   # the capitals centred, a pixel up for the low minus and round figures
-            p.setPen(theme.DISABLED if not live else theme.WARN if self.warned else theme.TEXT)
+            value = theme.WARN if self.warned else theme.TEXT
+            p.setPen(value if live else theme.unusable(value))
             p.setFont(self.big)                  # right-aligned: the point stays put
             p.drawText(QPointF(field.right() - fm.horizontalAdvance(text), base), text)
             p.setFont(self.font())               # the unit on the figures' baseline
-            p.setPen(theme.SECONDARY if live else theme.DISABLED)
+            p.setPen(theme.SECONDARY if live else theme.unusable(theme.SECONDARY))
             p.drawText(QPointF(field.right() + UNIT_GAP, base), self.unit)
             if self.bad:
                 p.setPen(QPen(theme.BAD, 2))
@@ -484,7 +486,7 @@ class Segment(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         x = (self.width() - self._width([t for t, _ in self.runs], self.stage)) / 2
         for text, color in self.runs:
-            color = color if self.isEnabled() else theme.DISABLED
+            color = color if self.isEnabled() else theme.unusable(color)
             w = self._advance(text)
             if isinstance(text, QPainterPath):
                 p.strokePath(text.translated(x, (self.height() - ICON) / 2),
@@ -545,9 +547,10 @@ class Segments(QWidget):
                     continue
                 r = QRectF(s.geometry()).adjusted(0.5, 0.5, 0.5 if i < last else -0.5, -0.5)
                 path = segment_path(r, 3, i == 0, i == last)
-                if (s.on or s.under) and s.isEnabled():
+                if s.on or (s.under and s.isEnabled()):
                     p.fillPath(path, theme.RAISED if s.on else theme.PANEL)
-                p.setPen(QPen(theme.SECONDARY if s.on and s.isEnabled() else theme.GRID, 1))
+                line = theme.SECONDARY if s.on else theme.BORDER
+                p.setPen(QPen(line if s.isEnabled() else theme.unusable(line), 1))
                 p.drawPath(path)
         p.end()
 

@@ -12,7 +12,7 @@ while the mouse is on it (commander.ui.presets).
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..device import filters as F
@@ -85,9 +85,7 @@ class PreviewGraph(QWidget):
         for db in GRID_DB:
             y = round(self._point(X_LO, db).y()) + 0.5
             p.drawLine(QPointF(0, y), QPointF(self.width(), y))
-        zero = QColor(theme.SECONDARY)
-        zero.setAlphaF(0.6)
-        p.setPen(QPen(zero, 1))
+        p.setPen(QPen(theme.REFERENCE, 1))
         y = round(self._point(X_LO, 0).y()) + 0.5
         p.drawLine(QPointF(0, y), QPointF(self.width(), y))
         p.setRenderHint(QPainter.Antialiasing)

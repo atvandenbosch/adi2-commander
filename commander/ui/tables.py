@@ -25,9 +25,6 @@ KEY_ROLE = Qt.UserRole + 1
 FLASH_TIME = 0.6
 SPIN_WIDTH = 16                                  # the up/down buttons at the right of every cell
 CELL_FONT = 10.5                                 # pt: the values; 14 px at 96 dpi
-CHOSEN_ALPHA = 0.5                               # the chosen cell while its table has no focus: the focus colour
-FRAME_ALPHA = 0.5                                # the frame of what a handle changes: its band's colour this far
-                                                 # from the cell's
 
 
 class Cell:
@@ -262,11 +259,9 @@ class CellDelegate(QStyledItemDelegate):
         field = cell.fixed is None or not self.model.session.ready()
         painter.fillRect(r, theme.CELL if field else theme.BACKGROUND)
         if field and option.state & QStyle.State_HasFocus:
-            painter.fillRect(r, self.color.darker(300))
+            painter.fillRect(r, theme.focus(self.color))
         elif field and getattr(option.widget, "chosen", False) and index == option.widget.currentIndex():
-            c = self.color.darker(300)
-            c.setAlphaF(CHOSEN_ALPHA)
-            painter.fillRect(r, c)
+            painter.fillRect(r, theme.focus(self.color, chosen=True))
         if cell.key:
             level = self.marks.flash_level(cell.key)
             if level:
@@ -307,7 +302,8 @@ class CellDelegate(QStyledItemDelegate):
         pts = ([QPoint(cx - s, cy + 2), QPoint(cx + s, cy + 2), QPoint(cx, cy - 2)] if direction > 0 else
                [QPoint(cx - s, cy - 2), QPoint(cx + s, cy - 2), QPoint(cx, cy + 2)])
         painter.setPen(Qt.NoPen)
-        painter.setBrush(theme.TEXT if hovered and enabled else theme.SPIN if enabled else theme.SPIN_OFF)
+        painter.setBrush(theme.TEXT if hovered and enabled else theme.SPIN if enabled else
+                         theme.unusable(theme.SPIN))
         painter.drawPolygon(QPolygon(pts))
 
     def updateEditorGeometry(self, editor, option, index):
@@ -410,10 +406,8 @@ class ParamView(QTableView):
                     run = []
             if run:
                 runs.append(run)
-            # mixed with the cell beforehand: a translucent pen would draw each corner twice, brighter
-            color = QColor(*[round(b + (c - b) * FRAME_ALPHA)
-                             for b, c in zip(theme.CELL.getRgb()[:3], self.delegate.color.getRgb()[:3])])
-            painter.setPen(QPen(color, 1))
+            # opaque: a translucent pen would draw each corner twice, brighter
+            painter.setPen(QPen(theme.frame(self.delegate.color), 1))
             for run in runs:
                 r = self.visualRect(m.index(row, run[0])).united(self.visualRect(m.index(row, run[-1])))
                 painter.drawRect(r.adjusted(0, 0, -1, -1))

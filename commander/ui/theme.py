@@ -1,27 +1,115 @@
 """Dark look: Qt's Fusion style with tooltips that wait, a dark palette, a neutral accent, and a colour for each part
-of the sound."""
+of the sound.
+
+Every neutral here is a step on one ladder: one hue and one chroma in OKLCH, a lightness per step. The grounds are
+four levels of height, in equal steps: DISPLAY, BACKGROUND, PANEL (also CELL and CHOSEN) and RAISED. A role has the
+step it needs on every ground it stands on: WCAG 2.2 as the floor (text 4.5:1, the outline of a control and a line
+to read against 3:1), APCA as the aim for text that is read (TEXT Lc 90, LABEL 75, SECONDARY 60). Without a norm:
+GRID and DISPLAY_GRID, lines that only separate. The parts of the sound: LEFT, RIGHT, SHARED and BT at
+OKLCH L 0.78 and C 0.10, apart in hue; LOUDNESS ivory, L 0.86 and C 0.04. tests/test_theme.py holds every colour
+here to its norm. The graphs step back by opacity (commander.ui.graph).
+
+A control shows four things, each in a channel of its own:
+    value       what it does: on in TEXT or the colour of its part; off, or a value that does nothing, in OFF;
+                on but without effect now (bypassed, not in use) faded()
+    control     whether it can be used: an outline (BORDER) and a face under the mouse; neither where another
+                setting fixes it; unusable() where it cannot be used now
+    attention   WARN, BAD, GOOD: over the colour of the value
+    choice      what is chosen (ACCENT: the line under the tab, the dot, the open panel); the cell where the keys
+                work in its channel's colour (focus())
+Further rules: frame(), the frame of what a handle changes; veil(), over what is out of reach."""
+
+import functools
+import math
 
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
 from PySide6.QtWidgets import QProxyStyle, QStyle
 
-DISPLAY = QColor("#121314")       # the graph's zone, from line to line: the darkest, as the device's display
-DISPLAY_GRID = QColor("#2e3034")
-BACKGROUND = QColor("#1b1c1d")    # the ground of the window on either side of the display
-PANEL = QColor("#242628")
-CELL = QColor("#2c2d30")
-GRID = QColor("#383a3e")
-RAISED = QColor("#303235")        # the face of an action; a switch or option under the mouse
-BORDER = QColor("#45484d")        # the outline of an action
-CHOSEN = QColor("#2a2c30")        # the background of the preset selected on this output
-TEXT = QColor("#e4e6e8")
-BUTTON_TEXT = QColor("#d6dadd")   # the name of an action
-LABEL = QColor("#b9bec4")         # titles, column and row names, legend names, tabs, the status bar
-SECONDARY = QColor("#868c93")     # what supports: axis numbers, slot numbers, (free), a fixed cell, notes
-OFF = QColor("#6c7076")           # a part of the sound out of the path, or a setting that is off
-DISABLED = QColor("#34363a")      # what cannot be used now: no device, or busy
-SPIN = QColor("#a8adb3")          # a spinner that can go further
-SPIN_OFF = QColor("#34363a")      # a spinner at the band limit
-ACCENT = QColor("#d6dadd")        # what is chosen: the tab, the preset, the open panel; no part of the sound
+HUE, CHROMA = 248, 0.006          # the ladder of neutrals, in OKLCH
+
+
+def _linear(x):
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
+
+def _encoded(x):
+    x = min(max(x, 0.0), 1.0)
+    return 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+
+
+def _oklab(color):
+    r, g, b = (_linear(c / 255) for c in color.getRgb()[:3])
+    l, m, s = (v ** (1 / 3) for v in (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+                                      0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+                                      0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b))
+    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+
+
+def _from_oklab(lightness, a, b):
+    l, m, s = ((lightness + x * a + y * b) ** 3 for x, y in ((0.3963377774, 0.2158037573),
+                                                            (-0.1055613458, -0.0638541728),
+                                                            (-0.0894841775, -1.2914855480)))
+    rgb = (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+           -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+           -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+    return QColor(*(round(_encoded(c) * 255) for c in rgb))
+
+
+def oklch(lightness, chroma=CHROMA, hue=HUE):
+    """A colour from OKLCH; with the defaults a step on the ladder of neutrals."""
+    return _from_oklab(lightness, chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue)))
+
+
+def mix(color, ground, f):
+    """color moved toward ground by the fraction f, in OKLab."""
+    c, g = _oklab(color), _oklab(ground)
+    return _from_oklab(*(x + (y - x) * f for x, y in zip(c, g)))
+
+
+def contrast(a, b):
+    """The WCAG 2 contrast ratio."""
+    la, lb = (sum(w * _linear(c / 255) for w, c in zip((0.2126, 0.7152, 0.0722), x.getRgb()[:3])) for x in (a, b))
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def apca(text, ground):
+    """APCA Lc (0.0.98G) of text on ground, without its sign."""
+    def y(color):
+        v = sum(w * (c / 255) ** 2.4 for w, c in zip((0.2126729, 0.7151522, 0.0721750), color.getRgb()[:3]))
+        return v + (0.022 - v) ** 1.414 if v < 0.022 else v
+    t, g = y(text), y(ground)
+    if abs(g - t) < 0.0005:
+        return 0.0
+    s = (g ** 0.56 - t ** 0.57) * 1.14 if g > t else (g ** 0.65 - t ** 0.62) * 1.14
+    return 0.0 if abs(s) < 0.1 else (abs(s) - 0.027) * 100
+
+
+# the grounds: four levels of height
+DISPLAY = oklch(0.18)             # the graphs, as the device's display
+BACKGROUND = oklch(0.23)          # the window: panels, the top bar, the heads of the tables
+PANEL = oklch(0.28)               # a surface: tabs, status bar, tooltip, popup; a cell, stepper, track
+RAISED = oklch(0.33)              # the face of an action, a segment that is on; under the mouse
+CELL = PANEL
+CHOSEN = PANEL                    # the background of the preset selected on this output
+# text, at rest on DISPLAY, BACKGROUND and PANEL
+TEXT = oklch(0.934)               # values, what is on: APCA Lc 90
+LABEL = oklch(0.861)              # titles, names, tabs, actions, the arrows of a stepper: Lc 75
+SECONDARY = oklch(0.78)           # what supports: group titles, numbers, notes, axis values, units: Lc 60
+BUTTON_TEXT = LABEL               # the name of an action
+SPIN = LABEL                      # a spinner that can go further
+OFF = oklch(0.696)                # a setting that is off, a part out of the path, a value that does nothing:
+                                  # Lc 45 at rest, 4.5:1 on every ground
+# lines
+BORDER = oklch(0.549)             # the outline of a control: 3:1 on every ground at rest
+REFERENCE = BORDER                # a line to read values against: the 0 dB line
+GRID = oklch(0.35)                # what separates: lines between panels, round a tooltip
+DISPLAY_GRID = oklch(0.31)        # the grid of a graph
+ACCENT = LABEL                    # what is chosen: the tab, the preset, the open panel; no part of the sound
+UNUSABLE_LC = 30                  # APCA Lc of TEXT made unusable, on PANEL
+FADED_RATIO = 4.5                 # WCAG ratio of a colour faded, on RAISED
+FRAME_RATIO = 3.0                 # WCAG ratio of the frame of what a handle changes, on CELL
 LEFT = QColor("#79c0f1")          # blue: the left channel
 RIGHT = QColor("#e7a875")         # apricot: the right channel, opposite left on the colour wheel
 SHARED = QColor("#ef9ca9")        # rose: one EQ for both channels (Dual EQ off)
@@ -36,9 +124,64 @@ HEADER_PADDING = 8                # px left and right of a column header's text
 TAB_LINE = 2                      # px: the line under the chosen tab
 
 
+def _furthest(color, ground, keeps):
+    """The fraction toward ground, found to a thousandth, as far as keeps(mixed) still holds."""
+    lo, hi = 0.0, 1.0
+    for _ in range(10):
+        f = (lo + hi) / 2
+        lo, hi = (f, hi) if keeps(mix(color, ground, f)) else (lo, f)
+    return lo
+
+
+@functools.lru_cache(maxsize=None)
+def _faded(rgb):
+    color = QColor(*rgb)
+    return mix(color, RAISED, _furthest(color, RAISED, lambda c: contrast(c, RAISED) >= FADED_RATIO))
+
+
 def faded(color):
-    """The colour of a part of the sound that is on but bypassed: its own colour, faded toward the panel."""
-    return QColor(*[round(p + (c - p) * 0.6) for p, c in zip(PANEL.getRgb()[:3], color.getRgb()[:3])])
+    """On, but without effect now (bypassed, or not in use): its own colour toward the ground, as far as it stays
+    readable on the lightest ground it stands on."""
+    return QColor(_faded(color.getRgb()[:3]))
+
+
+@functools.lru_cache(maxsize=None)
+def _unusable_fraction():
+    return _furthest(TEXT, PANEL, lambda c: apca(c, PANEL) >= UNUSABLE_LC)
+
+
+def unusable(color, ground=None):
+    """What cannot be used now: its colour toward its ground (PANEL unless given), by one fraction for every
+    colour, so that on and off still show."""
+    return mix(color, PANEL if ground is None else ground, _unusable_fraction())
+
+
+@functools.lru_cache(maxsize=None)
+def veil():
+    """Black over what is out of reach while a preset is edited, as opaque as makes TEXT under it unusable on
+    BACKGROUND."""
+    def under(color, alpha):
+        return QColor(*(round(c * (1 - alpha / 255)) for c in color.getRgb()[:3]))
+    alpha = next(a for a in range(256) if apca(under(TEXT, a), under(BACKGROUND, a)) <= UNUSABLE_LC)
+    return QColor(0, 0, 0, alpha)
+
+
+def focus(color, chosen=False):
+    """The ground of the cell where the keys work, in its channel's colour; chosen: the chosen cell of a table
+    without the focus, half of it."""
+    ground = color.darker(300)
+    return mix(ground, CELL, 0.5) if chosen else ground
+
+
+@functools.lru_cache(maxsize=None)
+def _frame(rgb):
+    color = QColor(*rgb)
+    return mix(color, CELL, _furthest(color, CELL, lambda c: contrast(c, CELL) >= FRAME_RATIO))
+
+
+def frame(color):
+    """The frame of what a handle changes: its band's colour toward the cell, as far as it stays an outline."""
+    return QColor(_frame(color.getRgb()[:3]))
 
 
 class _Style(QProxyStyle):
@@ -67,14 +210,14 @@ def apply(app):
     p.setColor(QPalette.HighlightedText, TEXT)
     p.setColor(QPalette.PlaceholderText, SECONDARY)
     for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
-        p.setColor(QPalette.Disabled, role, SECONDARY)
+        p.setColor(QPalette.Disabled, role, unusable(TEXT))
     app.setPalette(p)
     app.setStyleSheet("""
         QToolTip { color: %(text)s; background: %(panel)s; border: 1px solid %(grid)s; }
         QTabBar::tab { background: %(panel)s; color: %(label)s; padding: 7px 16px; border: none;
                        border-bottom: %(tab_line)dpx solid transparent; }
         QTabBar::tab:selected { color: %(text)s; border-bottom: %(tab_line)dpx solid %(accent)s; }
-        QTabBar::tab:disabled { color: %(secondary)s; }
+        QTabBar::tab:disabled { color: %(unusable)s; }
         QTableView { gridline-color: %(grid)s; border: none; }
         QHeaderView::section { background: %(background)s; color: %(label)s; border: none; padding: 4px %(pad)dpx; }
         QTableCornerButton::section { background: %(background)s; border: none; }
@@ -87,7 +230,7 @@ def apply(app):
         QRadioButton::indicator:checked { background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
             stop: 0 %(accent)s, stop: 0.45 %(accent)s, stop: 0.55 %(cell)s, stop: 1 %(cell)s); }
     """ % dict(text=TEXT.name(), panel=PANEL.name(), grid=GRID.name(), label=LABEL.name(), accent=ACCENT.name(),
-               secondary=SECONDARY.name(), border=BORDER.name(), cell=CELL.name(),
+               unusable=unusable(LABEL).name(), border=BORDER.name(), cell=CELL.name(),
                background=BACKGROUND.name(), pad=HEADER_PADDING, tab_line=TAB_LINE))
 
 

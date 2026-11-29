@@ -8,12 +8,11 @@ The veil only draws: mouse events go through it. What lies under it is disabled 
 mouse nor the keyboard reaches it."""
 
 from PySide6.QtCore import QEvent, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from . import theme
 
-VEIL = QColor(0, 0, 0, 150)
 OUTLINE = theme.SECONDARY
 GROUND = theme.BACKGROUND                        # of the sound column, and of the tab
 MARGIN = 6                                       # px between the page's widgets and its outline
@@ -113,6 +112,6 @@ class Scrim(QWidget):
                 inner = QRectF(w.childrenRect()).translated(self._rect(w).topLeft())
                 around.addRoundedRect(inner.adjusted(-MARGIN, -MARGIN, MARGIN, MARGIN), RADIUS, RADIUS)
                 veil = veil.subtracted(around)
-        p.fillPath(veil, VEIL)
+        p.fillPath(veil, theme.veil())
         p.setPen(QPen(OUTLINE, 1))
         p.drawPath(clear.translated(0.5, 0.5))

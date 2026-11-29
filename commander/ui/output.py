@@ -109,15 +109,15 @@ class RangeSlider(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(theme.GRID)
         p.drawRoundedRect(QRectF(x0, cy - self.TRACK / 2, x1 - x0, self.TRACK), self.TRACK / 2, self.TRACK / 2)
-        p.setBrush(theme.SECONDARY if on else theme.DISABLED)
+        p.setBrush(theme.SECONDARY if on else theme.unusable(theme.SECONDARY))
         p.drawRect(QRectF(min(xa, xb), cy - self.TRACK / 2, abs(xb - xa), self.TRACK))
-        p.setPen(QPen(theme.SECONDARY if on else theme.DISABLED, 1))
+        p.setPen(QPen(theme.SECONDARY if on else theme.unusable(theme.SECONDARY), 1))
         for t in self.ticks:
             p.drawLine(QPointF(self.x_of(t), cy - 6), QPointF(self.x_of(t), cy + 6))
 
     def _knob(self, p, value):
         p.setPen(Qt.NoPen)
-        p.setBrush(theme.TEXT if self.isEnabled() else theme.DISABLED)
+        p.setBrush(theme.TEXT if self.isEnabled() else theme.unusable(theme.TEXT))
         p.drawEllipse(QPointF(self.x_of(value), self.height() / 2), self.KNOB / 2, self.KNOB / 2)
 
     def paintEvent(self, e):

@@ -317,7 +317,7 @@ class CurveGraph(pg.PlotWidget):
         view.sigResized.connect(self.fit_x)
         view.sigResized.connect(self.resized)
         view.sigYRangeChanged.connect(self.axis.place)
-        for y, color in ((0, theme.SECONDARY), (Y_LO, theme.GRID), (DIFF_MID, theme.SECONDARY)):
+        for y, color in ((0, theme.REFERENCE), (Y_LO, theme.GRID), (DIFF_MID, theme.REFERENCE)):
             self.addItem(pg.InfiniteLine(pos=y, angle=0, pen=pg.mkPen(color, width=1)))
         view.disableAutoRange()                          # a fixed scale, as the main window's
         self.fit_x()

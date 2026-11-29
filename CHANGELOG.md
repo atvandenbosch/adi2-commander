@@ -20,6 +20,9 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - In a narrower window, the top bar shortens the names and narrows the switches, step by step, before Volume
   takes a line of its own.
 - Import: Fit searches longer and finds closer settings more often.
+- Text and controls have more contrast. What is off reads clearly, every control shows its outline, and what cannot
+  be used now still shows whether it is on. The colours follow one documented system, with contrast requirements
+  after WCAG 2.2 (the minimum) and APCA (the aim for text).
 
 ### Fixed
 

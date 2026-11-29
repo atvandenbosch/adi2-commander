@@ -57,7 +57,7 @@ class InputSettings(WindowTest):
         self.assertEqual(self.row("usb")[1], False)
         self.assertEqual((self.row("rate")[0], self.row("clock")[0]), ("48 kHz", "Optical"))
         self.assertEqual(self.row("coax"), ("no signal", False))
-        self.assertEqual(self.color("coax"), theme.SECONDARY)                  # nothing, where it does not matter
+        self.assertEqual(self.color("coax"), theme.OFF)                        # nothing, where it does not matter
 
     def test_a_chosen_input_without_a_signal_is_amber(self):
         self.session.set_source(P.INPUTS.index("SPDIF coax"))

@@ -411,9 +411,7 @@ class RatioIcon(QWidget):
     def _paint_flag(self, p):
         p.save()
         plain, bold = self._fonts()
-        p.setPen(QPen(theme.BORDER, 1))
-        p.setBrush(theme.CELL)
-        p.drawRect(self.flag.adjusted(0.5, 0.5, -0.5, -0.5))
+        p.fillRect(self.flag, theme.CELL)
         for i, (box, ratio, to, current) in enumerate(self.cells):
             lit = i == self._hover and to is not None
             if lit:
@@ -426,6 +424,9 @@ class RatioIcon(QWidget):
         unit = QRectF(self.cells[-1][0].right(), self.flag.top(), self.flag.right() - self.cells[-1][0].right(),
                       FLAG_HIGH)
         p.drawText(unit.adjusted(0, 0, -FLAG_CELL, 0), Qt.AlignVCenter | Qt.AlignLeft, RATIO_UNIT)
+        p.setPen(QPen(theme.BORDER, 1))                 # over the cell under the mouse
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(self.flag.adjusted(0.5, 0.5, -0.5, -0.5))
         p.restore()
 
     def paintEvent(self, ev):
@@ -641,7 +642,7 @@ class ResponseGraph(pg.PlotWidget):
         pi.getAxis("left").setToolTip(AXIS_TIPS["left"])
         self.view.setLimits(xMin=X_LO - X_PAD, xMax=X_HI + X_PAD, yMin=-60, yMax=40, minXRange=0.3, minYRange=3)
         self.reset_view()
-        self.addItem(pg.InfiniteLine(pos=0, angle=0, pen=_pen(theme.SECONDARY, alpha=0.6)))
+        self.addItem(pg.InfiniteLine(pos=0, angle=0, pen=_pen(theme.REFERENCE)))
 
         # a fixed set of items, updated in place: a refresh comes with every step of a drag
         self.output = None

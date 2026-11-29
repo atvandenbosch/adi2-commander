@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 from PySide6.QtCore import QAbstractAnimation, QEvent, QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QColor, QHelpEvent, QMouseEvent, QWheelEvent
+from PySide6.QtGui import QHelpEvent, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QToolTip
 from pyqtgraph.graphicsItems.ScatterPlotItem import renderSymbol
@@ -14,7 +14,6 @@ from pyqtgraph.graphicsItems.ScatterPlotItem import renderSymbol
 from commander.device import filters as F
 from commander.device import params as P
 from commander.ui import graph as G
-from commander.ui import tables as T
 from commander.ui import theme
 from tests.gui import WindowTest, app, assert_ratio_corner, tab
 
@@ -219,9 +218,7 @@ class Graph(WindowTest):
         cell = theme.CELL.name()
         framed = corners(2)
         self.assertEqual((framed[0], framed[2:]), (theme.BACKGROUND.name(), [framed[1]] * 2))   # Hz, dB, Q; PK fixed
-        mixed = QColor(*[round(b + (c - b) * T.FRAME_ALPHA)                                   # the band's, softened
-                         for b, c in zip(theme.CELL.getRgb()[:3], left.delegate.color.getRgb()[:3])])
-        self.assertEqual(framed[1], mixed.name())
+        self.assertEqual(framed[1], theme.frame(left.delegate.color).name())                  # the band's, softened
         self.assertEqual(corners(1)[1:], [cell] * 3)
         self.sim.front_panel([(4, 3, 2)])                    # band 1 left: High Pass, the handle has no gain
         self.spin(300)
@@ -749,6 +746,19 @@ class Graph(WindowTest):
         else:
             QTest.mouseClick(icon, Qt.LeftButton, Qt.NoModifier, at)
         self.spin(20)
+
+    def test_the_flag_keeps_its_outline_under_the_mouse(self):
+        icon = self.graph.ratio.icon
+        self.flag()
+        first = next(i for i, (_, _, to, _) in enumerate(icon.cells) if to is not None)
+        box = icon.cells[first][0]
+        QTest.mouseMove(icon, box.center().toPoint())
+        self.spin(20)
+        self.assertEqual(icon._hover, first)
+        image = icon.grab().toImage()
+        ratio = icon.devicePixelRatioF()
+        for x, y in ((icon.flag.left(), box.center().y()), (box.center().x(), icon.flag.top())):
+            self.assertEqual(image.pixelColor(int(x * ratio), int(y * ratio)).name(), theme.BORDER.name())
 
     def test_the_aspect_ratio_from_its_flag(self):
         corner, icon, view = self.graph.ratio, self.graph.ratio.icon, self.graph.view

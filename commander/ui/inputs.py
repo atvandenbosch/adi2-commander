@@ -263,7 +263,7 @@ class InputPanel(QWidget):
                 text, trouble = _spdif_text(getattr(st, name), matters)
             if name == plays and trouble == "nothing":
                 plays = None                         # the chosen SPDIF input has nothing to play
-            color = theme.WARN if trouble and matters else theme.SECONDARY if trouble else theme.TEXT
+            color = theme.WARN if trouble and matters else theme.OFF if trouble else theme.TEXT
             self.values[name].setText(text)
             restyle(self.values[name], "color: %s;" % color.name())
             tips = [RECORDED_TIP if name == rec else "", NOT_IN_SYNC_TIP if trouble == "sync" else ""]

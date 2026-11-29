@@ -27,9 +27,9 @@ SHARED_NAME = "Left = Right"                     # the one EQ for both channels
 ITEM_PAD = 10                                    # px: room in a segment beside its mark and name
 ITEM_VPAD = 3                                    # ... above and below the name
 NAME_ON = theme.LABEL                            # the name of an item that is shown
-NAME_OFF = theme.SECONDARY                       # ... that is hidden
+NAME_OFF = theme.OFF                             # ... that is hidden
 OUTLINE_ON = theme.SECONDARY                     # the outline of a segment whose item is shown
-OUTLINE_OFF = theme.GRID                         # ... that is hidden
+OUTLINE_OFF = theme.BORDER                       # ... that is hidden
 FACE = theme.BACKGROUND                          # the face of a segment whose item is shown, or pointed at; a hidden
                                                  # one has none: the graph's zone shows through
 MARK_W, MARK_H = 12, 10                          # px: every mark as wide, shown or hidden, so nothing moves
