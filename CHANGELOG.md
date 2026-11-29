@@ -28,6 +28,8 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - Presets: a double click also selects an unused preset. Where Select is amber, it takes a click on Select.
 - Presets: Select on Clear, Rumble or an unused preset is amber only where it switches Bass/Treble on, and its
   tooltip says so.
+- Presets: Store is amber where it does more than store: on an unused preset, which then stays in use for good, and
+  where the preset is selected on another output too. Editing an unused preset says so at OK.
 
 ### Fixed
 

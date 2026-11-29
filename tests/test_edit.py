@@ -14,7 +14,7 @@ from commander.conversion import eqfile as E
 from commander.conversion import presetfile as R
 from commander.device import params as P
 from commander.ui import theme
-from commander.ui.presets import NAME_RULE
+from commander.ui.presets import FOR_GOOD, NAME_RULE
 from tests.gui import WindowTest, tab, tooltip_color
 
 
@@ -192,6 +192,9 @@ class EditStand(WindowTest):
         self.assertFalse(ok.isEnabled())                                      # as it is: nothing to write
         self.win.preset_name.setText("Spare")
         self.win.rename_draft("Spare")
+        row = self.win.presets.rows[6]
+        self.assertIn(theme.WARN.name(), row.name.styleSheet())               # used for good
+        self.assertEqual(row.label.toolTip(), "Preset 5 is unused: OK makes it used.\n" + FOR_GOOD)
         QTest.mouseClick(ok, Qt.LeftButton)
         self.wait(lambda: self.win.draft is None)
         self.assertEqual((self.sim.slots[5]["used"], self.name(5)), (True, "         Spare"))

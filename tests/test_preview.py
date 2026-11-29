@@ -15,7 +15,7 @@ from commander.device import params as P
 from commander.device.models import PRO_24
 from commander.ui import theme
 from commander.ui.graph import side_color
-from commander.ui.presets import (ACTION_EDGE, CLEAR, DOUBLE_CLICK_TIP, EDIT_FREE_TIP, EDIT_TIP, MANUAL,
+from commander.ui.presets import (ACTION_EDGE, CLEAR, DOUBLE_CLICK_TIP, EDIT_FREE_TIP, EDIT_TIP, FOR_GOOD, MANUAL,
                                   NOT_READ, RUMBLE, TAGS_CLEAR, TAGS_GAP, TEMP)
 from commander.ui.preview import PAD
 from commander.ui.window import PREVIEW_INSET
@@ -280,13 +280,17 @@ class Preview(WindowTest):
                          "Store the current EQ of Line Out in Preset 2, Bass/Treble included.\n"
                          "It replaces what the graph shows; the name stays.\n"
                          "Afterwards Preset 2 is selected on Line Out.")
+        self.assertFalse(self.amber(self.row(3).store))
         self.session.set((7, 28), 3)                                          # Phones: Preset 2
         self.settle()
         self.open(3)
         self.assertTrue(self.row(3).store.toolTip().endswith(
             "Afterwards Preset 2 is selected on Line Out and loaded again on Phones 1/2."))
+        self.assertTrue(self.amber(self.row(3).store))                        # it changes another output
         self.open(6)
-        self.assertIn("Preset 5 is unused: it becomes used, with the name it shows", self.row(6).store.toolTip())
+        self.assertIn("Preset 5 is unused: it becomes used, with the name it shows.\n" + FOR_GOOD,
+                      self.row(6).store.toolTip())
+        self.assertTrue(self.amber(self.row(6).store))                        # for good
 
     def test_select_again(self):
         self.session.set((4, 28), 3)

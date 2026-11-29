@@ -53,7 +53,7 @@ from .importdialog import ImportDialog, read_file
 from .loudness import LoudnessGraph
 from .output import OutputPanel, shared_tip
 from .volume import VolumeSection
-from .presets import INPUT_TAG, ChosenRow, NameEditor, PresetPanel, SideTab, actions
+from .presets import FOR_GOOD, INPUT_TAG, ChosenRow, NameEditor, PresetPanel, SideTab, actions
 from .preview import PresetPreview
 from .scrim import Scrim
 from .traffic import Grip, TrafficPanel
@@ -1468,6 +1468,8 @@ class MainWindow(QMainWindow):
                   if session.controls(out) and live.get((left, P.EQ_PRESET_SELECT)) == d.slot + 1]
         if chosen:
             lines.append("Selected on %s: OK loads it there." % " and ".join(chosen))
+        if d.stored is not None and not d.stored["used"]:
+            lines += ["Preset %d is unused: OK makes it used." % d.slot, FOR_GOOD]
         if session.slots.get(d.slot) not in (None, d.stored):
             lines.append("Preset %d was changed on the device meanwhile: OK writes this over it." % d.slot)
         return "\n".join(lines)

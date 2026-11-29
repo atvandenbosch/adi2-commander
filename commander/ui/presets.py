@@ -4,19 +4,22 @@
     USER                the twenty slots, shared by all outputs
     FACTORY             Clear; and Rumble, on a model that has it (Model.rumble)
 
-Under the mouse a row offers what can be done with it (actions): Select over its dot and number, where the dot comes;
-for a slot also Edit and Store at its end. A click on the row itself does nothing; a double click is Select, where Select can be
-clicked and is not amber: what Select warns about takes a click on Select itself. The row's tooltip says so where it
-applies. A slot's row, Clear and Rumble are also seen
-before anything is done with them: meanwhile the window shows their preview over the graph (commander.ui.preview).
-Manual and Temp have none: their content cannot be seen without selecting them. The row that is selected on this
-output carries a dot; a slot, Clear or Rumble selected on another output carries that output's letter after its name.
+Under the mouse a row offers what can be done with it (actions): Select over its dot and number, where the dot
+comes; for a slot also Edit and Store at its end. A click on the row itself does nothing; a double click is Select,
+where Select can be clicked and is not amber: what Select warns about takes a click on Select itself. The row's
+tooltip says so where it applies. An action is amber where it does more than it seems: Select where it switches
+Bass/Treble on, Store where it writes an unused slot, which stays used for good, or loads the preset again on
+another output. A slot's row, Clear and Rumble are also seen before anything is done with them: meanwhile the window
+shows their preview over the graph (commander.ui.preview). Manual and Temp have none: their content cannot be seen
+without selecting them. The row that is selected on this output carries a dot; a slot, Clear or Rumble selected on
+another output carries that output's letter after its name.
 
 Edit opens the slot in the stage and the sound column, apart from the output's EQ (the window does that). Its row
-stays in sight meanwhile, as the tab of that page, on the sound column's ground: the name as it is being typed there,
-then OK and Cancel, the only ways out; a click on it selects nothing. The name is amber when OK changes more than the
-preset (it is selected on an output, or was changed on the device meanwhile), and its tooltip says what: as the name in
-the EQ head of an output that has an earlier copy of its preset. When OK cannot be clicked, its tooltip says why.
+stays in sight meanwhile, as the tab of that page, on the sound column's ground: the name as it is being typed
+there, then OK and Cancel, the only ways out; a click on it selects nothing. The name is amber when OK changes more
+than the preset (it is selected on an output, was changed on the device meanwhile, or is unused), and its tooltip
+says what: as the name in the EQ head of an output that has an earlier copy of its preset. When OK cannot be
+clicked, its tooltip says why.
 
 A row that is being written to the device says so after its name, 'storing…' in amber; that something is being
 written, the status bar's lamp says. The row shows its new name at once. A dot in a row only ever means: selected on
@@ -76,6 +79,8 @@ NOT_READ_MARK = "not read"
 DOUBLE_CLICK_TIP = "Double-click to select it."
 EDIT_TIP = "Edit this preset and its name; nothing goes to the device until OK."
 EDIT_FREE_TIP = "This preset is unused: it starts as the factory state."
+FOR_GOOD = ("With Clear it can later be made (lin), no different in use, but not unused again: only a reset of the "
+            "whole device does that.")         # an unused slot once written
 NOT_READ = "Not read from the device yet"
 FACTORY = "Select loads the factory state on %s: all bands 0 dB, Dual EQ off."
 RUMBLE_LOAD = "Select loads Rumble on %s: a high pass at 35 Hz, -12 dB at 20 Hz, Dual EQ off."
@@ -121,7 +126,7 @@ def store_tip(slot, stored, output, others, bt=True):
                                                                "with Bass/Treble at 0 dB"),
              "It replaces what the preset holds; the name stays." if stored is None else
              "It replaces what the graph shows; the name stays." if stored["used"] else
-             "Preset %d is unused: it becomes used, with the name it shows." % slot]
+             "Preset %d is unused: it becomes used, with the name it shows.\n%s" % (slot, FOR_GOOD)]
     selected = "Afterwards Preset %d is selected on %s" % (slot, output)
     lines.append(selected + (" and loaded again on %s" % " and ".join(others) if others else "") + ".")
     return "\n".join(lines)
@@ -152,12 +157,12 @@ def select_tip(value, used, current, output, load_bt, bt=True, bt_on=False):
 
 
 def actions(value, stored, output, load_bt, current, others=(), has_bt=True, bt_on=False):
-    """What a row's actions are now: {'select': (enabled, tooltip, warns), 'edit' and 'store': None where the row has
-    none, else (enabled, tooltip)}. value: its EQ Preset Select value; stored: the slot as read, None while not read
-    (else not used); output: the name of this output; load_bt: Load Bass/Treble with preset on this output;
-    current: selected on this output; others: the other outputs a slot is selected on; has_bt: this output has
-    Bass/Treble (the input has none); bt_on: its Bass/Treble is on. Select is amber where it switches Bass/Treble
-    on."""
+    """What a row's actions are now: {'select' and 'store': (enabled, tooltip, warns), 'edit': (enabled, tooltip);
+    'edit' and 'store' None where the row has none}. value: its EQ Preset Select value; stored: the slot as read,
+    None while not read (else not used); output: the name of this output; load_bt: Load Bass/Treble with preset on
+    this output; current: selected on this output; others: the other outputs a slot is selected on; has_bt: this
+    output has Bass/Treble (the input has none); bt_on: its Bass/Treble is on. Select is amber where it switches
+    Bass/Treble on; Store where it writes an unused slot, or loads the preset again on another output."""
     if value in (MANUAL, TEMP):
         return {"select": (True, OWN % (P.SOURCES[value], output), False), "edit": None, "store": None}
     clear = value in BUILT_IN
@@ -169,7 +174,8 @@ def actions(value, stored, output, load_bt, current, others=(), has_bt=True, bt_
         return {"select": select, "edit": None, "store": None}
     return {"select": select,
             "edit": (known, NOT_READ if not known else EDIT_TIP if used else EDIT_TIP + "\n" + EDIT_FREE_TIP),
-            "store": (True, store_tip(value - 1, stored, output, others, has_bt))}
+            "store": (True, store_tip(value - 1, stored, output, others, has_bt),
+                      bool(others) or (known and not used))}
 
 
 class NameValidator(QValidator):
@@ -338,7 +344,7 @@ class _Row(QWidget):
                 continue
             w.setEnabled(state[0])
             w.setToolTip(state[1])
-            if key == "select":
+            if key != "edit":
                 w.warn(state[2])
         self.set_tip(self.tip)
 
