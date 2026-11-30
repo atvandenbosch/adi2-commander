@@ -30,6 +30,7 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
   tooltip says so.
 - Presets: Store is amber where it does more than store: on an unused preset, which then stays in use for good, and
   where the preset is selected on another output too. Editing an unused preset says so at OK.
+- The tooltips of the graph's axes name the double-click for the full view.
 
 ### Fixed
 
@@ -37,6 +38,8 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - A row of choices (Map and Fit, the pages under DEVICE, the filters of MIDI traffic) keeps its names in place when
   another is chosen.
 - The names in the presets panel are as sharp as the rest of the text.
+- On an axis of the graph, a click, the wheel and a drag act on the view, also where a band's point lies near the
+  edge of the graph.
 
 ## [0.3.0] - 2026-11-21
 

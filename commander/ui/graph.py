@@ -8,7 +8,7 @@ drawn once.
     click a point       selects its row in the table
     its label           in the lane below, at f0: as the point, but a drag changes the frequency only
     wheel elsewhere     zoom; drag elsewhere: pan; double-click: back to the full view
-    on an axis          the wheel and a drag zoom and pan that axis only
+    on an axis          the wheel and a drag zoom and pan that axis only; double-click: the full view
 
 In the corner where the axes meet, the aspect ratio of the view: how many dB of gain are as long as one decade of
 frequency (RatioCorner), about where the lines of the axis titles cross. Under the mouse a flag in its place offers
@@ -106,8 +106,8 @@ ZONE_INK = 16                                    # pixels from the graph's zone 
                                                  # right and below; the head stays on the line of the columns
 TITLE_ROOM = 3, 1                                # pixels pyqtgraph leaves left of the dB axis title, below the other
 LEGEND_GAP = 8                                   # a graph's legend line over it: part of the graph
-AXIS_TIPS = {"bottom": "Frequency: wheel to zoom, drag to pan",
-             "left": "Gain: wheel to zoom, drag to pan"}
+AXIS_TIPS = {"bottom": "Frequency: wheel to zoom, drag to pan, double-click for the full view",
+             "left": "Gain: wheel to zoom, drag to pan, double-click for the full view"}
 ICON = 20                                        # pixels: the square the aspect ratio's icon fills
 ICON_NEAR = 5                                    # pixels from where the axis titles cross towards the plot
                                                  # area: near them, its ink within the graph
@@ -211,7 +211,8 @@ class Point:
 
 
 class _View(pg.ViewBox):
-    """Mouse handling: on a point the gestures edit, elsewhere they zoom and pan as usual."""
+    """Mouse handling: on a point the gestures edit, elsewhere they zoom and pan as usual. An axis passes its
+    gestures on with its own coordinates (axis set, or the axis as the event's current item); they take no point."""
 
     def __init__(self, graph):
         super().__init__(enableMenu=False)
@@ -221,7 +222,7 @@ class _View(pg.ViewBox):
     def mouseDragEvent(self, ev, axis=None):
         if ev.button() != Qt.LeftButton:
             return super().mouseDragEvent(ev, axis)
-        if ev.isStart():
+        if ev.isStart() and axis is None:
             pt = self.graph.point_at(self, ev.buttonDownPos(), labels=False)
             by_label = pt is None
             if by_label:
@@ -253,7 +254,7 @@ class _View(pg.ViewBox):
         ev.ignore()
 
     def wheelEvent(self, ev, axis=None):
-        pt = self.graph.point_at(self, ev.pos())
+        pt = self.graph.point_at(self, ev.pos()) if axis is None else None
         if pt is None:
             return super().wheelEvent(ev, axis)
         ev.accept()
@@ -266,7 +267,7 @@ class _View(pg.ViewBox):
         if ev.button() != Qt.LeftButton:
             return super().mouseClickEvent(ev)
         ev.accept()
-        pt = self.graph.point_at(self, ev.pos())
+        pt = self.graph.point_at(self, ev.pos()) if ev.currentItem is self else None
         if pt is not None:
             self.graph.pick(pt)
         elif ev.double():

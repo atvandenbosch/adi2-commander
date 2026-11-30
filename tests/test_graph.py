@@ -708,6 +708,65 @@ class Graph(WindowTest):
         self.assertFalse(QToolTip.isVisible() and QToolTip.text() in G.AXIS_TIPS.values())  # the grid takes none
         self.graph.reset_view()
 
+    def test_on_an_axis_the_gestures_take_no_point(self):
+        """An axis passes its gestures on in its own coordinates: a point as far into the plot area as the mouse is
+        into the axis stays where it is, and the axis does what its tip says."""
+        pi, view, vp = self.graph.getPlotItem(), self.graph.view, self.graph.viewport()
+        picked, edited = [], []
+        self.graph.picked.connect(picked.append)
+        self.graph.edited.connect(lambda *a: edited.append(a))
+        for name in ("bottom", "left"):
+            axis = pi.getAxis(name)
+            self.graph.reset_view()
+            pt = self.graph.points[0]
+            depth = 15                           # pixels: into the axis, from its edge away from the plot area
+            (x0, x1), (y0, y1) = view.viewRange()
+            w, h = (x1 - x0) / 2, (y1 - y0) / 2  # zoomed in: the full view is at the limits, a pan needs room
+            if name == "bottom":                 # the point that far below the top of the plot area
+                dy = h * depth / view.height()
+                view.setRange(xRange=(pt.x - w / 2, pt.x + w / 2), yRange=(pt.y + dy - h, pt.y + dy), padding=0)
+            else:                                # that far right of its left edge
+                dx = w * depth / view.width()
+                view.setRange(xRange=(pt.x - dx, pt.x - dx + w), yRange=(pt.y - h / 2, pt.y + h / 2), padding=0)
+            app.processEvents()
+            at = view.mapFromView(QPointF(pt.x, pt.y))
+            self.assertAlmostEqual(at.x() if name == "left" else at.y(), depth, delta=0.5)
+            here = axis.mapFromScene(view.mapToScene(at))
+            here = QPointF(depth, here.y()) if name == "left" else QPointF(here.x(), depth)
+            p = self.graph.mapFromScene(axis.mapToScene(here))
+            self.assertFalse(view.sceneBoundingRect().contains(self.graph.mapToScene(p)))      # on the axis
+            start = view.viewRange()
+            QTest.mouseClick(vp, Qt.LeftButton, Qt.NoModifier, p)
+            app.processEvents()
+            self.assertEqual((picked, view.viewRange()), ([], start))
+            g = QPointF(vp.mapToGlobal(p))
+            for kind, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton),
+                                  (QEvent.MouseButtonDblClick, Qt.LeftButton),
+                                  (QEvent.MouseButtonRelease, Qt.NoButton)):
+                app.sendEvent(vp, QMouseEvent(kind, QPointF(p), g, Qt.LeftButton, buttons, Qt.NoModifier))
+            app.processEvents()
+            self.assertEqual(picked, [])
+            self.assertNotEqual(view.viewRange(), start)           # the full view
+            view.setRange(xRange=start[0], yRange=start[1], padding=0)
+            app.processEvents()
+            app.sendEvent(vp, QWheelEvent(QPointF(p), g, QPoint(0, 0), QPoint(0, 120), Qt.NoButton, Qt.NoModifier,
+                                          Qt.NoScrollPhase, False))
+            app.processEvents()
+            self.assertEqual((picked, edited), ([], []))
+            self.assertNotEqual(view.viewRange(), start)           # zoomed
+            view.setRange(xRange=start[0], yRange=start[1], padding=0)
+            app.processEvents()
+            step = QPoint(-10, 0) if name == "bottom" else QPoint(0, 10)   # towards the higher frequencies: room
+            QTest.mousePress(vp, Qt.LeftButton, Qt.NoModifier, p)
+            for i in range(1, 6):
+                QTest.mouseMove(vp, p + step * i)
+                app.processEvents()
+            QTest.mouseRelease(vp, Qt.LeftButton, Qt.NoModifier, p + step * 5)
+            app.processEvents()
+            self.assertEqual((picked, edited), ([], []))
+            self.assertNotEqual(view.viewRange(), start)           # panned
+        self.graph.reset_view()
+
     def test_the_aspect_ratio_in_the_corner_of_the_axes(self):
         icon, view, vp = self.graph.ratio.icon, self.graph.view, self.graph.viewport()
 
