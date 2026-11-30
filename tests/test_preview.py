@@ -158,9 +158,22 @@ class Preview(WindowTest):
         self.assertEqual(row.tags.width(), row.tags.sizeHint().width())       # whole
         self.assertEqual(row.label.mapTo(row, QPoint(row.label.width(), 0)).x(), tags)   # cut off at the tags
         self.assertGreater(row.name.mapTo(row, QPoint(row.name.width(), 0)).x(), tags)
-        mask = row.line.fade.opacityMask().gradient()
-        width = row.label.width()
-        self.assertEqual((mask.start().x(), mask.finalStop().x()), (width - TAGS_GAP, width - TAGS_CLEAR))
+        fade = row.line.fade
+        self.assertEqual((fade.mapTo(row, QPoint(0, 0)).x(), fade.width()), (tags - TAGS_GAP, TAGS_GAP))
+        self.assertIsNone(row.label.graphicsEffect())                         # the name drawn as all text
+        image = row.grab().toImage()
+        y = row.height() // 2
+        self.assertEqual({image.pixelColor(x, y).name() for x in range(tags - TAGS_CLEAR, tags)},
+                         {theme.BACKGROUND.name()})                           # gone before the tags
+        self.assertGreater(len({image.pixelColor(x, y).name() for x in range(tags - TAGS_GAP, tags)}), 1)   # fading
+
+    def test_the_fade_takes_on_the_ground_of_its_row(self):
+        row = self.row(4)
+        self.assertEqual(row.line.fade.ground, theme.BACKGROUND)
+        self.session.set((4, 28), 4)                                          # Line Out: Preset 3
+        self.settle()
+        self.assertTrue(row.current)
+        self.assertEqual(row.line.fade.ground, theme.CHOSEN)
 
     def test_they_follow_the_mouse(self):
         preview = self.open(3)

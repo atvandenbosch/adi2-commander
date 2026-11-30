@@ -50,9 +50,8 @@ Manual, Temp, Clear and Rumble have Select only: they are no slots.
 import time
 
 from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QValidator
-from PySide6.QtWidgets import (QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit, QToolTip, QVBoxLayout,
-                               QWidget)
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QValidator
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QToolTip, QVBoxLayout, QWidget
 
 from ..device import params as P
 from . import theme
@@ -211,6 +210,25 @@ class NameEditor(QLineEdit):
         super().keyPressEvent(e)
 
 
+class _Fade(QWidget):
+    """Over the end of a name that is cut off: the row's ground, from clear to whole at TAGS_CLEAR before its right
+    edge. Painted over the name, so that the name is drawn as all other text: under a graphics effect, Windows draws
+    text without ClearType."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.ground = theme.BACKGROUND
+
+    def paintEvent(self, e):
+        clear = QColor(self.ground)
+        clear.setAlpha(0)
+        gradient = QLinearGradient(0, 0, self.width() - TAGS_CLEAR, 0)
+        gradient.setColorAt(0, clear)
+        gradient.setColorAt(1, self.ground)
+        QPainter(self).fillRect(self.rect(), gradient)
+
+
 class _NameLine(QWidget):
     """A row's name and mark, then its tags, TAGS_GAP after them. Short of room the name and mark give way, the tags
     stay whole: what is cut off fades out over that gap, or over as much before the end where there are no tags, and
@@ -223,8 +241,12 @@ class _NameLine(QWidget):
         for w in (name, mark):
             w.setParent(self.label)
         tags.setParent(self)
-        self.fade = QGraphicsOpacityEffect(self.label)
-        self.label.setGraphicsEffect(self.fade)
+        self.fade = _Fade(self)
+
+    def set_ground(self, color):
+        """The ground of the row, which the fade takes on."""
+        self.fade.ground = color
+        self.fade.update()
 
     def _text(self):
         width = self.name.sizeHint().width()
@@ -260,10 +282,8 @@ class _NameLine(QWidget):
         self.mark.setGeometry(width + SPACING, 0, self.mark.sizeHint().width(), height)
         self.tags.setVisible(bool(tags))
         self.tags.setGeometry(room, 0, tags, height)
-        gradient = QLinearGradient(room - TAGS_GAP, 0, room - TAGS_CLEAR, 0)
-        gradient.setColorAt(0, QColor(0, 0, 0, 255))
-        gradient.setColorAt(1, QColor(0, 0, 0, 0))
-        self.fade.setOpacityMask(QBrush(gradient))
+        self.fade.setGeometry(room - TAGS_GAP, 0, TAGS_GAP, height)
+        self.fade.raise_()
 
 
 class _Row(QWidget):
@@ -402,10 +422,11 @@ class _Row(QWidget):
         self.setEnabled(enabled or edited)
 
     def ground(self):
-        """As the tab of the edit stand: the ground of that page; else selected or not."""
-        restyle(self, "_Row { background: %s; border-radius: 3px; }"
-                % (theme.BACKGROUND.name() if self.edited else
-                   theme.CHOSEN.name() if self.current else "transparent"))
+        """As the tab of the edit stand: the ground of that page; else selected or not. The fade of a cut name
+        takes it on."""
+        ground = theme.BACKGROUND if self.edited else theme.CHOSEN if self.current else None
+        restyle(self, "_Row { background: %s; border-radius: 3px; }" % (ground.name() if ground else "transparent"))
+        self.line.set_ground(ground or theme.BACKGROUND)                    # transparent: the panel's
 
 
 class PresetPanel(QWidget):
