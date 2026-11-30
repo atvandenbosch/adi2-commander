@@ -3,12 +3,13 @@ of the sound.
 
 Every neutral here is a step on one ladder: one hue and one chroma in OKLCH, a lightness per step. The grounds are
 four levels of height, in equal steps: DISPLAY, BACKGROUND, PANEL (also CELL and CHOSEN) and RAISED. A role has the
-step it needs on every ground it stands on: WCAG 2.2 as the floor (text 4.5:1, an outline that shows a control or
-its state, and a line to read against, 3:1), APCA as the aim for text that is read (TEXT Lc 90, LABEL 75,
-SECONDARY 60). Without a norm: GRID and DISPLAY_GRID, lines that only separate; RIM, the quiet outline of what is
-off and of an action, which its name and face show; EDGE, the outline of a popup round its face. The parts of the
-sound: LEFT, RIGHT, SHARED and BT at OKLCH L 0.78 and C 0.10, apart in hue; LOUDNESS ivory, L 0.86 and C 0.04.
-tests/test_theme.py holds every colour here to its norm. The graphs step back by opacity (commander.ui.graph).
+step it needs on every ground it stands on: WCAG 2.2 as the floor (text 4.5:1, an outline that alone shows a
+control or its state, and a line to read against, 3:1), APCA as the aim for text that is read (TEXT Lc 90, LABEL 75,
+SECONDARY 60). RIM, the contour of a control that its name, face or arrows already show, and that nothing lights:
+its form, seen on every ground and on the face of an action, at least 1.6:1, and below 3:1. Without a norm: GRID and
+DISPLAY_GRID, lines that only separate; EDGE, the outline of a popup round its face. The parts of the sound: LEFT,
+RIGHT, SHARED and BT at OKLCH L 0.78 and C 0.10, apart in hue; LOUDNESS ivory, L 0.86 and C 0.04. tests/test_theme.py
+holds every colour here to its norm. The graphs step back by opacity (commander.ui.graph).
 
 A control answers five questions, each in a channel of its own:
     kind        what is it?                 its form: an action a box with a face (RAISED); a switch a pill with
@@ -20,7 +21,7 @@ A control answers five questions, each in a channel of its own:
                                             value still showing
     value       what does it do?            its content and its outline: on in TEXT or the colour of its part,
                                             the outline lit (SECONDARY or that colour); off, or a value that does
-                                            nothing, in OFF, the outline quiet (RIM); a part that is off in a
+                                            nothing, in OFF, the outline its contour (RIM); a part that is off in a
                                             control that is on (a channel in EQ L R) in PART_OFF, apart from the
                                             colours of the parts; on but without effect now faded(), the outline
                                             dashed; of the values shown together, the one that holds in bold.
@@ -122,7 +123,7 @@ PART_OFF = BORDER                 # a part that is off in a control that is on, 
                                   # in EQ L R; 3:1 at rest, Lc 30 below every colour of a part
 EDGE = oklch(0.45)                # the outline of a popup, round its face (PANEL): where it ends
 GRID = oklch(0.35)                # what separates: lines between panels, round a tooltip
-RIM = GRID                        # the quiet outline of what is off, and of an action
+RIM = oklch(0.45)                 # the contour: the outline of a control's form, not lit
 DISPLAY_GRID = oklch(0.31)        # the grid of a graph
 ACCENT = LABEL                    # where one is: the line under the tab, the bar of the open side tab
 SELECTION = oklch(0.38)           # the ground of what is selected: a menu item, text, a row; every colour of text 4.5:1
@@ -242,8 +243,8 @@ def _check_box(painter, option):
 
 class _Style(QProxyStyle):
     """Fusion, with each tooltip waiting for the mouse to rest, also right after another: using the controls does not
-    bring up one tooltip after the other. The check box, and the outline of a line edit, combo box, push button,
-    scroll bar handle and popup, as the controls here."""
+    bring up one tooltip after the other. The check box, and the outline of a line edit and a popup, as the controls
+    here. A push button, a combo box and a scroll bar keep Fusion's own outline: a contour, from the palette."""
 
     def styleHint(self, hint, option=None, widget=None, data=None):
         if hint == QStyle.SH_ToolTip_FallAsleepDelay:
@@ -260,19 +261,12 @@ class _Style(QProxyStyle):
             _check_box(painter, option)
             return
         super().drawPrimitive(element, option, painter, widget)
-        if element in (QStyle.PE_FrameLineEdit, QStyle.PE_PanelButtonCommand):
+        if element == QStyle.PE_FrameLineEdit:
             _outline(painter, option.rect, option)
         elif element in (QStyle.PE_FrameMenu, QStyle.PE_PanelMenu):
             if element == QStyle.PE_PanelMenu:
                 painter.fillRect(option.rect, PANEL)
             _outline(painter, option.rect, None, 0)
-
-    def drawComplexControl(self, control, option, painter, widget=None):
-        super().drawComplexControl(control, option, painter, widget)
-        if control == QStyle.CC_ComboBox and option.frame:
-            _outline(painter, option.rect, option)
-        elif control == QStyle.CC_ScrollBar:
-            _outline(painter, self.subControlRect(control, option, QStyle.SC_ScrollBarSlider, widget), option, 0)
 
 
 class _Popups(QObject):

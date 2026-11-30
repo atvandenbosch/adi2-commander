@@ -141,7 +141,7 @@ class RangePopup(QFrame):
         self.setAttribute(Qt.WA_NoMouseReplay)   # a click elsewhere only closes it
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setStyleSheet("RangePopup { background: %s; border: 1px solid %s; }"
-                           % (theme.PANEL.name(), theme.BORDER.name()))
+                           % (theme.PANEL.name(), theme.EDGE.name()))
         self.slider = stepper.slider()
         self.slider.set_value(stepper.value)
         self.slider.moved.connect(self.choose)

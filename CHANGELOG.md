@@ -20,11 +20,11 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - In a narrower window, the top bar shortens the names and narrows the switches, step by step, before Volume
   takes a line of its own.
 - Import: Fit searches longer and finds closer settings more often.
-- Text and controls have more contrast. What is off reads clearly, lists, fields and check boxes show their
-  outline, and what cannot be used now still shows whether it is on. The colours follow one documented system,
+- Text and controls have more contrast. What is off reads clearly, fields and check boxes show their outline, and
+  what cannot be used now still shows whether it is on. The colours follow one documented system,
   with contrast requirements after WCAG 2.2 (the minimum) and APCA (the aim for text).
-- A setting that is on has a light outline, one that is off a quiet one; only a button has a face. Menus and
-  lists have an outline instead of a shadow.
+- A setting that is on has a light outline, one that is off a grey one; only a button has a face. Menus and lists
+  have an outline instead of a shadow.
 - Presets: a double click also selects an unused preset. Where Select is amber, it takes a click on Select.
 - Presets: Select on Clear, Rumble or an unused preset is amber only where it switches Bass/Treble on, and its
   tooltip says so.

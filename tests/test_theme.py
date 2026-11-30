@@ -8,7 +8,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, Qt                         # noqa: E402
 from PySide6.QtGui import QColor, QPalette                    # noqa: E402
-from PySide6.QtWidgets import QApplication, QCheckBox, QMenu, QStyle, QStyleOptionButton   # noqa: E402
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QMenu, QPushButton, QScrollBar,   # noqa: E402
+                               QStyle, QStyleOptionButton, QStyleOptionSlider)
 
 from commander.ui import theme as T                           # noqa: E402
 
@@ -24,7 +25,8 @@ PARTS = {"LEFT": T.LEFT, "RIGHT": T.RIGHT, "SHARED": T.SHARED, "BT": T.BT, "LOUD
 SIGNS = {"WARN": T.WARN, "GOOD": T.GOOD, "SENT": T.SENT, "RECEIVED": T.RECEIVED}
 FRAMES = {"BAD"}                                 # read-back differs: a frame of 2 px, 3:1
 SELECTED = {"TEXT": T.TEXT, "SECONDARY": T.SECONDARY, "SENT": T.SENT, "RECEIVED": T.RECEIVED, "WARN": T.WARN}
-EXEMPT = {"GRID", "DISPLAY_GRID", "RIM", "EDGE"}         # lines that only separate; quiet outlines (off, a popup)
+CONTOURS = {"RIM"}                               # the form, not lit: 1.6:1 on every face, below 3:1 at rest
+EXEMPT = {"GRID", "DISPLAY_GRID", "EDGE"}        # lines that only separate; the outline of a popup
 BESIDE = {"PART_OFF"}                            # off beside a part in its colour: 3:1, Lc 30 below every part
 
 
@@ -52,11 +54,11 @@ class Norms(unittest.TestCase):
     def test_every_colour_has_a_norm_or_is_exempt(self):
         colours = {name for name, value in vars(T).items() if isinstance(value, QColor)}
         covered = (GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | set(PARTS) | set(SIGNS) | FRAMES | EXEMPT
-                   | BESIDE)
+                   | BESIDE | CONTOURS)
         self.assertEqual(colours, covered)
 
     def test_the_neutrals_are_steps_on_the_ladder(self):
-        for name in GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | EXEMPT | BESIDE:
+        for name in GROUNDS | {"SELECTION"} | set(TEXT_LC) | set(LINES) | EXEMPT | BESIDE | CONTOURS:
             with self.subTest(name):
                 lightness, a, b = T._oklab(getattr(T, name))
                 _, step_a, step_b = T._oklab(T.oklch(lightness))
@@ -93,6 +95,13 @@ class Norms(unittest.TestCase):
             self.check({name: getattr(T, name)}, grounds, 3.0)
         self.check({name: getattr(T, name) for name in FRAMES}, FACES, 3.0)
         self.check({name: T.frame(c) for name, c in PARTS.items()}, {"CELL": T.CELL}, 3.0)
+
+    def test_the_contour_shows_the_form_below_a_state(self):
+        self.check({name: getattr(T, name) for name in CONTOURS}, FACES, 1.6)
+        for name in CONTOURS:
+            for ground_name, ground in AT_REST.items():
+                with self.subTest(name, on=ground_name):
+                    self.assertLess(T.contrast(getattr(T, name), ground), 3.0)
 
     def test_the_arrows_of_a_field(self):
         self.check({"SPIN": T.SPIN}, {"CELL": T.CELL}, 3.0)
@@ -147,6 +156,27 @@ class Norms(unittest.TestCase):
         image = box.grab().toImage()
         ratio = box.devicePixelRatioF()
         self.assertEqual(image.pixelColor(int(r.left() * ratio), int(r.center().y() * ratio)).name(), T.BORDER.name())
+
+    def test_a_button_a_list_and_a_scroll_bar_keep_the_outline_of_fusion_a_contour(self):
+        bar = QScrollBar(Qt.Vertical)
+        bar.setRange(0, 100)
+        bar.resize(bar.sizeHint().width(), 300)
+        option = QStyleOptionSlider()
+        bar.initStyleOption(option)
+        handle = bar.style().subControlRect(QStyle.CC_ScrollBar, option, QStyle.SC_ScrollBarSlider, bar)
+        box = QComboBox()
+        box.addItem("48")
+        for widget, at in ((QPushButton("Continue"), None), (box, None), (bar, handle)):
+            with self.subTest(type(widget).__name__):
+                if at is None:
+                    widget.resize(widget.sizeHint())
+                    at = widget.rect()
+                image = widget.grab().toImage()
+                y = at.center().y()
+                self.assertNotEqual(image.pixelColor(at.left(), y), T.BORDER)          # one outline: none over it
+                outline = image.pixelColor(at.left() + 1, y)
+                self.assertGreaterEqual(T.contrast(outline, T.BACKGROUND), 1.6)
+                self.assertLess(T.contrast(outline, T.BACKGROUND), 3.0)
 
     def test_a_popup_has_an_outline_and_no_shadow(self):
         menu = QMenu()
