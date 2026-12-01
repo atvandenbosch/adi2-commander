@@ -34,6 +34,7 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - The tooltips of the graph's axes name the double-click for the full view.
 - Presets: the letters of the outputs a preset is selected on stand in a column, each in a place of its own, after a
   thin line. Storing…, not as sent and not read stand in that column too, whole whatever the length of the name.
+- OK in the edit stand says in the status bar that the preset is being stored, as Store does.
 
 ### Fixed
 

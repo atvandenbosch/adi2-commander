@@ -1407,6 +1407,7 @@ class MainWindow(QMainWindow):
                 self.note("Not stored: %s" % e, theme.WARN)
                 return
             d.locked = True                              # the row says storing…, its OK gone
+            self.note("Storing Preset %d …" % d.slot)
             self.refresh()
             return
         self.note("Edit of Preset %d cancelled" % d.slot)

@@ -96,6 +96,7 @@ class EditStand(WindowTest):
         QTest.mouseClick(row.ok, Qt.LeftButton)
         self.assertFalse(row.ok.isVisible() or row.cancel.isVisible())
         self.assertEqual((row.mark.text(), row.tags.status[0]), ("", "storing…"))   # in the place of the tags
+        self.assertEqual(self.win.file_note.text(), "Storing Preset 2 …")
         self.wait(lambda: self.win.draft is None)
         self.assertFalse(row.ok.isVisible())
         self.assertNotIn(theme.BACKGROUND.name(), row.styleSheet())
