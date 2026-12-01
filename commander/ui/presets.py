@@ -11,8 +11,18 @@ tooltip says so where it applies. An action is amber where it does more than it 
 Bass/Treble on, Store where it writes an unused slot, which stays used for good, or loads the preset again on
 another output. A slot's row, Clear and Rumble are also seen before anything is done with them: meanwhile the window
 shows their preview over the graph (commander.ui.preview). Manual and Temp have none: their content cannot be seen
-without selecting them. The row that is selected on this output carries a dot; a slot, Clear or Rumble selected on
-another output carries that output's letter after its name.
+without selecting them. The row that is selected on this output carries a dot.
+
+After the name, in a column that begins after the longest name, the row's tags, each in a place of its own, the same
+in every row and on every tab: first what a slot holds beyond the factory state, then the letters of the outputs it,
+Clear or Rumble is selected on (on a model with an analog input, its In first). The place of this tab's letter stays
+empty: the dot shows it. While a row
+shows actions at its end, it shows only its tags that apply, a space apart: the name keeps the room of the others.
+A thin line before the column holds it together, through the rows that can carry tags; it stops a little short of
+where they end and of a row with a ground of its own or packed tags.
+
+    LR       Dual EQ is on: an EQ for each channel, its letters in their colours as in the top bar
+    BT       Bass or Treble is not 0 dB, in the colour of Bass/Treble
 
 Edit opens the slot in the stage and the sound column, apart from the output's EQ (the window does that). Its row
 stays in sight meanwhile, as the tab of that page, on the sound column's ground: the name as it is being typed
@@ -21,12 +31,13 @@ than the preset (it is selected on an output, was changed on the device meanwhil
 says what: as the name in the EQ head of an output that has an earlier copy of its preset. When OK cannot be
 clicked, its tooltip says why.
 
-A row that is being written to the device says so after its name, 'storing…' in amber; that something is being
-written, the status bar's lamp says. The row shows its new name at once. A dot in a row only ever means: selected on
-this output. When the device reads back otherwise, the row shows what the device has and 'not as sent', with the
-difference in its tooltip, until the next action on that row. When the last answer for a slot was incomplete, its
-row says 'not read' in amber, with what the answer lacked in its tooltip; a slot read in full before shows that
-reading, and when it was.
+A row that is being written to the device says so in the place of its tags, 'storing…' in amber; that something
+is being written, the status bar's lamp says. The row shows its new name at once. A dot in a row only ever means:
+selected on this output. When the device reads back otherwise, the row shows what the device has and, in the place
+of its tags, 'not as sent', with the difference in its tooltip, until the next action on that row. When the last
+answer for a slot was incomplete, its row says 'not read' there in amber, with what the answer lacked in its
+tooltip; a slot read in full before shows that reading, and when it was. Said in the column, these stay whole
+whatever the length of the name, and keep the column where it is.
 
     (free)   the slot is unused: selecting it loads the factory state, as Clear
     (lin)    all band gains are 0 dB and no band is a High Pass or High Cut, as the device marks it
@@ -50,12 +61,12 @@ Manual, Temp, Clear and Rumble have Select only: they are no slots.
 import time
 
 from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QValidator
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QValidator
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QToolTip, QVBoxLayout, QWidget
 
 from ..device import params as P
 from . import theme
-from .widgets import ATTACHED_GAP, GROUP_STYLE, INNER_GAP, TITLE_STYLE, Action, Dot, head, label_color
+from .widgets import ATTACHED_GAP, GROUP_STYLE, INNER_GAP, TITLE_STYLE, Action, Dot, head
 
 MANUAL, TEMP, CLEAR, RUMBLE = 0, 1, 22, P.RUMBLE  # EQ Preset Select; Preset n is n + 1
 BUILT_IN = (CLEAR, RUMBLE)                       # presets that are no slot: Select only
@@ -86,8 +97,20 @@ RUMBLE_LOAD = "Select loads Rumble on %s: a high pass at 35 Hz, -12 dB at 20 Hz,
 OWN = "Select %s on %s."                         # Manual, Temp: the output's own
 ROW_HEIGHT = 24
 SPACING = 6                                      # px between what a row shows
-TAGS_GAP = 10                                    # px from a name, or its mark, to its tags; a cut name fades there
-TAGS_CLEAR = 3                                   # px of that gap where nothing of a cut name shows
+TAGS_GAP = 11                                    # px from the longest name, or its mark, to the tags; a cut name
+                                                 # ends where it begins. The tags stand a pixel further from the
+                                                 # line (GUIDE_GAP) than the name does: the line is their edge
+FADE = 10                                        # px over which a cut name fades out, up to the gap
+FADE_CLEAR = 2                                   # px at the end of the fade where nothing of the name shows
+HOLDS_GAP = 8                                    # px from what a slot holds to the letters of the outputs
+INK_FRINGE = 1                                   # px: ClearType tints the pixel past the ink of a letter
+GUIDE_GAP = 5                                    # px from the longest name, or its mark, to the line before the tags
+GUIDE_INSET = 4                                  # px the line before the tags stops short of where its rows end
+DUAL_TAG, BT_TAG = "LR", "BT"
+HOLDS = (DUAL_TAG, BT_TAG)
+DUAL_TAG_TIP = "Dual EQ on: an EQ for each channel"
+BT_TAG_TIP = ("Bass/Treble: Bass %s dB, Treble %s dB\n"
+              "Select also loads it where Load Bass/Treble with preset is on.")
 INDENT = 8                                       # px from a row's left edge to its dot
 ACTION_EDGE = 2                                  # px from a row's edges to its actions: as above and below them
 
@@ -110,6 +133,20 @@ def mark(slot):
     gains = all(v.get((a, P.BANDS[b][1])) == 0 for a in (13, 14) for b in P.BANDS)
     passes = any(v.get((a, P.BANDS[b][0])) in types for a in (13, 14) for b, types in P.NO_GAIN_TYPES.items())
     return "(lin)" if gains and not passes else ""
+
+
+def holds(slot):
+    """{tag: its tooltip} of what a slot as read holds beyond the factory state (HOLDS); {} while it is not read
+    yet, or unused."""
+    if not slot or not slot["used"]:
+        return {}
+    v, tags = slot["vals"], {}
+    if slot["dual"]:
+        tags[DUAL_TAG] = DUAL_TAG_TIP
+    bass, treble = v.get((13, P.BASS[0])), v.get((13, P.TREBLE[0]))
+    if bass or treble:
+        tags[BT_TAG] = BT_TAG_TIP % (P.to_text(P.BASS[0], bass or 0), P.to_text(P.TREBLE[0], treble or 0))
+    return tags
 
 
 def restyle(widget, sheet):
@@ -211,9 +248,9 @@ class NameEditor(QLineEdit):
 
 
 class _Fade(QWidget):
-    """Over the end of a name that is cut off: the row's ground, from clear to whole at TAGS_CLEAR before its right
-    edge. Painted over the name, so that the name is drawn as all other text: under a graphics effect, Windows draws
-    text without ClearType."""
+    """Over the end of a name that is cut off: the row's ground, from clear to whole at FADE_CLEAR before its right
+    edge, where the gap before the tags begins. Painted over the name, so that the name is drawn as all other text:
+    under a graphics effect, Windows draws text without ClearType."""
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -223,42 +260,182 @@ class _Fade(QWidget):
     def paintEvent(self, e):
         clear = QColor(self.ground)
         clear.setAlpha(0)
-        gradient = QLinearGradient(0, 0, self.width() - TAGS_CLEAR, 0)
+        gradient = QLinearGradient(0, 0, self.width() - FADE_CLEAR, 0)
         gradient.setColorAt(0, clear)
         gradient.setColorAt(1, self.ground)
         QPainter(self).fillRect(self.rect(), gradient)
 
 
+class _Guide(QWidget):
+    """The row's part of the line in GRID before the tags' column, GUIDE_GAP into TAGS_GAP: ends,
+    (top, bottom) px it stops short of the row's edges; None: none in this row."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.ends = None
+
+    def set_ends(self, ends):
+        if ends != self.ends:
+            self.ends = ends
+            self.update()
+
+    def paintEvent(self, e):
+        if self.ends is None:
+            return
+        top, bottom = self.ends
+        p = QPainter(self)
+        p.setPen(theme.GRID)
+        p.drawLine(GUIDE_GAP, top, GUIDE_GAP, self.height() - 1 - bottom)
+        p.end()
+
+
+class _Tags(QWidget):
+    """A row's tags, each in its own place among columns that are the same in every row: HOLDS, then the letters of
+    the outputs (on a model with an analog input, its In first), HOLDS_GAP apart, within a group a space apart.
+    Packed, while the row's actions take room at its end, only the tags that show, a space apart. Each tag that shows
+    has its tooltip. A status (storing…, not as sent, not read) is said in their place, in the font of the name."""
+
+    COLORS = {BT_TAG: theme.BT}                  # else SPIN; DUAL_TAG: a letter per channel, in its colour
+
+    def __init__(self):
+        super().__init__()
+        self.setFont(theme.ui_font(8))
+        self.columns = []                        # the tags in their order: HOLDS, then the outputs' letters
+        self.shown = {}                          # {tag: its tooltip} of the tags that show
+        self.packed = False
+        self.status = None                       # (text, colour, tooltip) said in the place of the tags, or None
+        self.status_font = QFont()               # the application's: as the name
+
+    def set_status(self, status):
+        if status != self.status:
+            self.status = status
+            self.updateGeometry()
+            self.update()
+
+    def _status_width(self):
+        """px: the status as far as its ink reaches, or 0."""
+        if self.status is None:
+            return 0
+        fm = QFontMetrics(self.status_font)
+        return max(fm.horizontalAdvance(self.status[0]), fm.tightBoundingRect(self.status[0]).right() + 1) + INK_FRINGE
+
+    def set_packed(self, packed):
+        if packed != self.packed:
+            self.packed = packed
+            self.updateGeometry()
+            self.update()
+
+    def set_columns(self, columns):
+        if list(columns) != self.columns:
+            self.columns = list(columns)
+            self.updateGeometry()
+            self.update()
+
+    def show_tags(self, shown):
+        if shown != self.shown:
+            self.shown = dict(shown)
+            self.updateGeometry()                # packed, its width follows
+            self.update()
+
+    def texts(self):
+        """The tags that show, in their order."""
+        return [t for t in self.columns if t in self.shown]
+
+    def _advance(self, text):
+        """px: text letter by letter, as it is drawn (a letter can have a colour of its own: no kerning)."""
+        return sum(self.fontMetrics().horizontalAdvance(ch) for ch in text)
+
+    def places(self):
+        """{tag: (x, width)} of every column; packed, of the tags that show."""
+        fm, places, x, group = self.fontMetrics(), {}, 0, None
+        for t in self.texts() if self.packed else self.columns:
+            if group is not None:
+                x += fm.horizontalAdvance(" ") if (t in HOLDS) == group or self.packed else HOLDS_GAP
+            group = t in HOLDS
+            places[t] = (x, self._advance(t))
+            x += places[t][1]
+        return places
+
+    def sizeHint(self):
+        """As far as the ink of the last tag reaches: a letter can reach past its advance (T)."""
+        fm = self.fontMetrics()
+        ends = [x + max(w, self._advance(t[:-1]) + fm.tightBoundingRect(t[-1]).right() + 1)
+                for t, (x, w) in self.places().items()]
+        return QSize(max(max(ends) + INK_FRINGE if ends else 0, self._status_width()), fm.height())
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        fm, h = self.fontMetrics(), self.height()
+        if self.status is not None:
+            p.setFont(self.status_font)
+            p.setPen(self.status[1])
+            p.drawText(QRect(0, 0, self.width(), h), Qt.AlignLeft | Qt.AlignVCenter | Qt.TextDontClip, self.status[0])
+            p.end()
+            return
+        for t, (x, w) in self.places().items():
+            if t not in self.shown:
+                continue
+            colors = [theme.LEFT, theme.RIGHT] if t == DUAL_TAG else [self.COLORS.get(t, theme.SPIN)] * len(t)
+            for ch, color in zip(t, colors):
+                p.setPen(color)
+                p.drawText(QRect(x, 0, fm.horizontalAdvance(ch), h),
+                           Qt.AlignLeft | Qt.AlignVCenter | Qt.TextDontClip, ch)   # its ink can reach past it (T)
+                x += fm.horizontalAdvance(ch)
+        p.end()
+
+    def event(self, e):
+        """A tag's tooltip, while the mouse is on that tag; elsewhere the row's."""
+        if e.type() == QEvent.ToolTip and self.status is not None:
+            if self.status[2] and e.pos().x() < self._status_width():
+                QToolTip.showText(e.globalPos(), self.status[2], self, QRect(0, 0, self._status_width(), self.height()))
+                return True
+        elif e.type() == QEvent.ToolTip:
+            x = e.pos().x()
+            for t, (left, w) in self.places().items():
+                if t in self.shown and left <= x < left + w:
+                    QToolTip.showText(e.globalPos(), self.shown[t], self, QRect(left, 0, w, self.height()))
+                    return True
+        return super().event(e)
+
+
 class _NameLine(QWidget):
-    """A row's name and mark, then its tags, TAGS_GAP after them. Short of room the name and mark give way, the tags
-    stay whole: what is cut off fades out over that gap, or over as much before the end where there are no tags, and
-    is gone TAGS_CLEAR before them. A name that fits ends where the gap begins, so nothing of it fades."""
+    """A row's name and mark, then its tags, TAGS_GAP after the longest name of the panel (column). Short of room the
+    name and mark give way, the tags stay whole: a name cut off ends where a name that fits would, at the gap, and
+    fades out over the FADE before it. The gap stays clear: the line before the tags stands in it. Packed, the tags
+    have no line before them, and the gap is SPACING, as from the name to its mark; but for a name held to the
+    column, which ends there."""
 
     def __init__(self, name, mark, tags):
         super().__init__()
         self.name, self.mark, self.tags = name, mark, tags
+        self.column = 0                          # px: the longest name and mark of the panel's rows
+        self.held = False                        # the name kept to the column, cut off there: one being typed
         self.label = QWidget(self)               # name and mark, cut off at its edge
         for w in (name, mark):
             w.setParent(self.label)
         tags.setParent(self)
         self.fade = _Fade(self)
+        self.guide = _Guide(self)
 
     def set_ground(self, color):
         """The ground of the row, which the fade takes on."""
         self.fade.ground = color
         self.fade.update()
 
-    def _text(self):
+    def text_width(self):
+        """px: its name and mark."""
         width = self.name.sizeHint().width()
         if self.mark.text():
             width += SPACING + self.mark.sizeHint().width()
         return width
 
     def _tags(self):
-        return self.tags.sizeHint().width() if self.tags.text() else 0
+        return self.tags.sizeHint().width()
 
     def sizeHint(self):
-        return QSize(self._text() + TAGS_GAP + self._tags(), self.name.sizeHint().height())
+        width = self.column if self.held else max(self.text_width(), self.column)
+        return QSize(width + TAGS_GAP + self._tags(), self.name.sizeHint().height())
 
     def minimumSizeHint(self):
         return QSize(self._tags() + 1, self.name.sizeHint().height())
@@ -275,15 +452,19 @@ class _NameLine(QWidget):
     def _place(self):
         height, tags = self.height(), self._tags()
         room = self.width() - tags                       # for name, mark and the gap
-        self.label.setGeometry(0, 0, room, height)
+        gap = SPACING if self.tags.packed and not self.held else TAGS_GAP   # packed, no column: as to the mark
+        end = max(room - gap, 0)                         # where name and mark end at the most
+        self.label.setGeometry(0, 0, end, height)
         width = self.name.sizeHint().width()
         self.name.setGeometry(0, 0, width, height)
         self.mark.setVisible(bool(self.mark.text()))    # empty, it takes no room
         self.mark.setGeometry(width + SPACING, 0, self.mark.sizeHint().width(), height)
         self.tags.setVisible(bool(tags))
         self.tags.setGeometry(room, 0, tags, height)
-        self.fade.setGeometry(room - TAGS_GAP, 0, TAGS_GAP, height)
+        self.fade.setVisible(self.text_width() > end)
+        self.fade.setGeometry(end - FADE, 0, FADE, height)
         self.fade.raise_()
+        self.guide.setGeometry(end, 0, TAGS_GAP, height)
 
 
 class _Row(QWidget):
@@ -306,9 +487,7 @@ class _Row(QWidget):
         self.name = QLabel()
         self.mark = QLabel()
         self.mark.setStyleSheet("color: %s;" % theme.SECONDARY.name())
-        self.tags = QLabel()
-        self.tags.setFont(theme.ui_font(8))
-        self.tags.setStyleSheet("color: %s;" % theme.SPIN.name())
+        self.tags = _Tags()
         # the row's actions, while the mouse is on it: Select where the dot comes, the others at the end
         self.select, self.edit, self.store = (Action(compact=True) for _ in range(3))
         self.ok, self.cancel = Action(compact=True), Action(compact=True)    # in the edit stand
@@ -366,7 +545,14 @@ class _Row(QWidget):
             w.setToolTip(state[1])
             if key != "edit":
                 w.warn(state[2])
+        self.pack()
+        self.panel.place_guides()
         self.set_tip(self.tip)
+
+    def pack(self):
+        """The tags packed while actions show at the row's end: the name has the room the empty places took."""
+        self.tags.set_packed(any(w.isVisibleTo(self) for w in (self.edit, self.store, self.ok, self.cancel)))
+        self.line.refit()
 
     def set_tip(self, tip):
         """The row's tooltip; while its actions are shown, with the line on a double click where it applies."""
@@ -393,21 +579,24 @@ class _Row(QWidget):
             self.panel.selected.emit(self.value)
 
     def set_state(self, name, named, mark, current, tags, enabled, busy="", issue="", edited=False, ok=False,
-                  warning="", ok_tip="", unread=""):
-        """busy: the verb while this row is written to the device; issue: how it read back otherwise; edited: open
-        in the edit stand, with name as it is being typed; ok: whether OK can write it now, else ok_tip says why;
-        warning: what OK changes beyond the preset; unread: why its last answer was not read."""
+                  warning="", ok_tip="", unread="", held=None):
+        """tags: [(letter, name)] of the other outputs it is selected on; busy: the verb while this row is written to
+        the device; issue: how it read back otherwise; unread: why its last answer was not read; these three are said
+        in the place of its tags. edited: open in the edit stand, with name as it is being typed; ok: whether OK can
+        write it now, else ok_tip says why; warning: what OK changes beyond the preset; held: {tag: its tooltip} of
+        what it holds (holds()), not shown while it is edited: the edit stand shows what it will hold."""
         self.name.setText(name)
         self.name.setProperty("named", named)
         plain = theme.TEXT if named and (mark != "(free)" or edited) else theme.SPIN
         restyle(self.name, "color: %s;" % (theme.WARN if edited and warning else plain).name())
         self.label.setToolTip(warning if edited else "")   # not on the amber name: its tooltip would be amber too
-        self.plain_mark = mark                   # (free) or (lin), without what is under way
-        self.mark.setText(busy or ("" if edited else NOT_AS_SENT if issue else NOT_READ_MARK if unread else mark))
-        restyle(self.mark, label_color(theme.WARN if busy else theme.BAD if issue and not edited else
-                                       theme.WARN if unread and not edited else theme.SECONDARY))
-        self.mark.setToolTip("" if busy or edited else issue or unread)
+        self.plain_mark = mark                   # (free) or (lin)
+        self.mark.setText("" if edited else mark)
+        status = busy or ("" if edited else NOT_AS_SENT if issue else NOT_READ_MARK if unread else "")
+        self.tags.set_status((status, theme.WARN if busy or not issue else theme.BAD, "" if busy else issue or unread)
+                             if status else None)
         self.busy, self.edited = bool(busy), edited
+        self.line.held = edited                  # the column moves at OK; the name field shows it whole
         self.dot.set(theme.TEXT) if current else self.dot.clear()
         self.current = current
         self.ground()
@@ -415,10 +604,9 @@ class _Row(QWidget):
             w.setVisible(edited and not busy)
         self.ok.setEnabled(ok)
         self.ok.setToolTip(ok_tip if not ok and ok_tip else OK_TIP)
-        self.tags.setText(" ".join(tag for tag, _ in tags))
-        self.tags.setToolTip(("Also selected on " if current else "Selected on ")    # with the dot: here too
-                             + " and ".join(name for _, name in tags) if tags else "")
-        self.line.refit()
+        where = ("Also selected on " if current else "Selected on ") + " and ".join(name for _, name in tags)
+        self.tags.show_tags({**({} if edited else held or {}), **{tag: where for tag, _ in tags}})
+        self.pack()
         self.setEnabled(enabled or edited)
 
     def ground(self):
@@ -460,6 +648,18 @@ class PresetPanel(QWidget):
         self._add(lay, _Row(self, RUMBLE, number=22))
         self.rows[RUMBLE].hide()
         lay.addStretch()
+        # the groups of rows that can carry tags: USER, FACTORY
+        self.guided = [[self.rows[n + 1] for n in range(1, 21)], [self.rows[CLEAR], self.rows[RUMBLE]]]
+
+    def place_guides(self):
+        """The line before the tags' column, per group of rows that can carry tags: through each row but one with a
+        ground of its own (selected or edited) or with its tags packed, GUIDE_INSET short of where its rows end."""
+        for group in self.guided:
+            rows = [r for r in group if not r.isHidden()]
+            on = [not (r.current or r.edited or r.tags.packed) for r in rows]
+            for i, row in enumerate(rows):
+                row.line.guide.set_ends(((0 if i and on[i - 1] else GUIDE_INSET),
+                                         (0 if i + 1 < len(rows) and on[i + 1] else GUIDE_INSET)) if on[i] else None)
 
     def _add(self, lay, row):
         self.rows[row.value] = row
@@ -493,7 +693,9 @@ class PresetPanel(QWidget):
         issues, unread, read_at = issues or {}, unread or {}, read_at or {}
         enabled = ready and operation is None and editing is None
         chosen = {o: state.get((l, P.EQ_PRESET_SELECT)) for _, o, l, _ in P.CHANNELS if o in tags_of}
+        columns = HOLDS + tuple(tag for tag, _ in tags_of.values())
         for value, row in self.rows.items():
+            row.tags.set_columns(columns)
             busy, edited = "", editing is not None and editing[0] == row.slot
             if row.slot is None:
                 name, named, m = P.SOURCES[value], True, ""
@@ -516,14 +718,22 @@ class PresetPanel(QWidget):
                 why += "\nShown as read at %s" % time.strftime("%H:%M:%S", time.localtime(read_at[row.slot]))
             row.set_state(name, named and (ready or edited), m, ready and chosen.get(out) == value, tags, enabled,
                           busy, describe(issues[row.slot]) if row.slot in issues else "", edited,
-                          *(editing[2:] if edited else (False, "", "")), unread=why)
+                          *(editing[2:] if edited else (False, "", "")), unread=why,
+                          held=holds(slots.get(row.slot)) if row.slot is not None else None)
+        if editing is None:                      # in the edit stand the column stays: a name being typed moves it at OK
+            column = max(row.line.text_width() for row in self.rows.values() if not row.isHidden())
+            for row in self.rows.values():
+                if row.line.column != column:
+                    row.line.column = column
+                    row.line.refit()
+        self.place_guides()
 
 
 class ChosenRow(QWidget):
     """What this output's EQ is loaded from, drawn as its row in the presets panel: the dot, the number, the name
-    and (free) or (lin), on the background of a selected row. Not 'storing…' or 'not as sent': those stay in the
-    panel. Its own: the name in amber when this output has an earlier copy of the preset, which is about this
-    output rather than the slot."""
+    and (free) or (lin), on the background of a selected row. Not its tags, nor 'storing…' or 'not as sent': those
+    stay in the panel. Its own: the name in amber when this output has an earlier copy of the preset, which is about
+    this output rather than the slot."""
 
     def __init__(self):
         super().__init__()

@@ -15,11 +15,11 @@ from commander.device import params as P
 from commander.device.models import PRO_24
 from commander.ui import theme
 from commander.ui.graph import side_color
-from commander.ui.presets import (ACTION_EDGE, CLEAR, DOUBLE_CLICK_TIP, EDIT_FREE_TIP, EDIT_TIP, FOR_GOOD, MANUAL,
-                                  NOT_READ, RUMBLE, TAGS_CLEAR, TAGS_GAP, TEMP)
+from commander.ui.presets import (ACTION_EDGE, CLEAR, DOUBLE_CLICK_TIP, EDIT_FREE_TIP, EDIT_TIP, FADE, FADE_CLEAR,
+                                  FOR_GOOD, MANUAL, NOT_READ, RUMBLE, SPACING, TAGS_GAP, TEMP)
 from commander.ui.preview import PAD
 from commander.ui.window import PREVIEW_INSET
-from tests.gui import WindowTest, hover, tooltip_color
+from tests.gui import WindowTest, hover, tab, tooltip_color
 
 
 class Preview(WindowTest):
@@ -137,35 +137,70 @@ class Preview(WindowTest):
         row.layout().activate()
         return row
 
-    def test_the_tags_follow_the_name_and_stay_whole(self):
+    def test_the_tags_stand_in_a_column_after_the_longest_name_and_stay_whole(self):
         self.session.set((7, 28), 4)                                          # Phones: Preset 3
+        self.session.set((10, 28), 5)                                         # Phones 3/4: Preset 4
         self.settle()
+        panel = self.win.presets
+        rows = [r for r in panel.rows.values() if not r.isHidden()]
+        column = max(r.line.text_width() for r in rows)                       # the longest name and mark
+        self.assertEqual({r.line.sizeHint().width() for r in rows},
+                         {column + TAGS_GAP + self.row(4).tags.sizeHint().width()})
+        self.assertEqual(len({r.tags.mapTo(panel, QPoint(0, 0)).x() for r in rows}), 1)   # or where the room ends
+        self.assertEqual((self.row(4).tags.texts(), self.row(5).tags.texts()), (["P"], ["I"]))
+        places = self.row(4).tags.places()
+        self.assertEqual(list(places), ["LR", "BT", "L", "P", "I"])          # what it holds, then the outputs
+        self.assertEqual(self.row(5).tags.places(), places)                   # each in its own place
+        self.assertLess(places["P"][0], places["I"][0])
+        self.win.tabs.setCurrentIndex(tab(6))                                  # on Phones: L's place, P's empty
+        self.assertEqual(self.row(4).tags.places(), places)
         row = self.named(4, "A")
-        self.assertEqual(row.tags.text(), "P")
-        end = max(w.mapTo(row, QPoint(w.width(), 0)).x() for w in (row.name, row.mark) if w.isVisible())
         tags = row.tags.mapTo(row, QPoint(0, 0)).x()
-        self.assertEqual(tags - end, TAGS_GAP)                                # the name fits: nothing of it fades
-        self.assertEqual(row.label.mapTo(row, QPoint(row.label.width(), 0)).x(), tags)
+        self.assertEqual(tags, self.row(2).tags.mapTo(self.row(2), QPoint(0, 0)).x())   # a short name keeps to it
+        self.assertEqual(row.label.mapTo(row, QPoint(row.label.width(), 0)).x(), tags - TAGS_GAP)   # the gap clear
+        self.win.tabs.setCurrentIndex(tab(3))
+        wide = row.tags.sizeHint().width()
         self.open(4)
+        self.assertEqual(row.tags.places(), {"P": (0, places["P"][1])})      # packed: only what shows
         self.assertLessEqual(row.tags.mapTo(row, QPoint(row.tags.width(), 0)).x(), row.edit.x())
         self.assertEqual(row.tags.width(), row.tags.sizeHint().width())
+        self.assertLess(row.tags.width(), wide)
+        self.win.presets_area.setFixedWidth(self.win.PRESETS_WIDTH * 3)        # room to see the gap
+        self.spin(50)
+        self.assertEqual(row.label.width(), row.tags.x() - SPACING)           # no line: as from the name to its mark
+        self.win.presets_area.setFixedWidth(self.win.PRESETS_WIDTH)
+        self.spin(50)
+        packed = row.tags.x()                                                 # the room before the tags: the name's
+        row.tags.set_packed(False)
+        row.line.refit()
+        self.assertLess(row.tags.x(), packed)                                 # the empty places took the name's room
+        row.pack()
+        self.open(5)
+        self.assertEqual(row.tags.places(), places)                           # in its column again
 
-    def test_a_name_cut_off_fades_out_before_the_tags(self):
+    def test_a_name_cut_off_ends_where_a_name_that_fits_would(self):
         self.session.set((7, 28), 4)                                          # Phones: Preset 3
         self.settle()
         row = self.named(4, "A name as long as it can be")
         tags = row.tags.mapTo(row, QPoint(0, 0)).x()
+        end = tags - TAGS_GAP                                                 # the gap stays clear: the line is in it
         self.assertEqual(row.tags.width(), row.tags.sizeHint().width())       # whole
-        self.assertEqual(row.label.mapTo(row, QPoint(row.label.width(), 0)).x(), tags)   # cut off at the tags
-        self.assertGreater(row.name.mapTo(row, QPoint(row.name.width(), 0)).x(), tags)
+        self.assertEqual(row.label.mapTo(row, QPoint(row.label.width(), 0)).x(), end)   # cut off at the gap
+        self.assertGreater(row.name.mapTo(row, QPoint(row.name.width(), 0)).x(), end)
         fade = row.line.fade
-        self.assertEqual((fade.mapTo(row, QPoint(0, 0)).x(), fade.width()), (tags - TAGS_GAP, TAGS_GAP))
+        self.assertTrue(fade.isVisible())
+        self.assertEqual((fade.mapTo(row, QPoint(0, 0)).x(), fade.width()), (end - FADE, FADE))
         self.assertIsNone(row.label.graphicsEffect())                         # the name drawn as all text
-        image = row.grab().toImage()
+        panel = self.win.presets
+        image = panel.grab(QRect(row.mapTo(panel, QPoint(0, 0)), row.size())).toImage()   # a row has no ground
         y = row.height() // 2
-        self.assertEqual({image.pixelColor(x, y).name() for x in range(tags - TAGS_CLEAR, tags)},
-                         {theme.BACKGROUND.name()})                           # gone before the tags
-        self.assertGreater(len({image.pixelColor(x, y).name() for x in range(tags - TAGS_GAP, tags)}), 1)   # fading
+        self.assertEqual({image.pixelColor(x, y).name() for x in range(end - FADE_CLEAR, tags)},
+                         {theme.BACKGROUND.name(), theme.GRID.name()})        # gone before the gap and its line
+        self.assertGreater(len({image.pixelColor(x, y).name() for x in range(end - FADE, end - FADE_CLEAR)}), 1)
+        self.win.presets_area.setFixedWidth(self.win.PRESETS_WIDTH * 3)        # room for it
+        self.spin(50)
+        self.assertFalse(fade.isVisible())                                    # a name that fits: nothing fades
+        self.win.presets_area.setFixedWidth(self.win.PRESETS_WIDTH)
 
     def test_the_fade_takes_on_the_ground_of_its_row(self):
         row = self.row(4)

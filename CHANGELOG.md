@@ -9,6 +9,7 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 ### Added
 
 - More options has MIDI traffic, to open the MIDI traffic panel.
+- Presets: LR marks a preset with Dual EQ on, BT one whose Bass or Treble is not 0 dB.
 
 ### Changed
 
@@ -31,6 +32,8 @@ All notable changes to ADI-2 Commander are documented in this file. The format i
 - Presets: Store is amber where it does more than store: on an unused preset, which then stays in use for good, and
   where the preset is selected on another output too. Editing an unused preset says so at OK.
 - The tooltips of the graph's axes name the double-click for the full view.
+- Presets: the letters of the outputs a preset is selected on stand in a column, each in a place of its own, after a
+  thin line. Storing…, not as sent and not read stand in that column too, whole whatever the length of the name.
 
 ### Fixed
 

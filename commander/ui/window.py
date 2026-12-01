@@ -1406,7 +1406,7 @@ class MainWindow(QMainWindow):
             except ValueError as e:
                 self.note("Not stored: %s" % e, theme.WARN)
                 return
-            d.locked = True                              # the row says storing… in the place of OK
+            d.locked = True                              # the row says storing…, its OK gone
             self.refresh()
             return
         self.note("Edit of Preset %d cancelled" % d.slot)

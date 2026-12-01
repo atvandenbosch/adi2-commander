@@ -29,6 +29,7 @@ from commander.conversion import setupfile
 from commander.ui import simulated, theme
 from commander.ui.tables import FLASH_TIME, KEY_ROLE
 from commander.ui.output import PHONES_REF
+from commander.ui.presets import CLEAR, GUIDE_INSET, HOLDS, RUMBLE
 from commander.ui.untested import UntestedBox
 from commander.ui.window import GEOMETRY, MAXIMIZED, OUTPUT, PANELS, PHONES_1_2, MainWindow
 from commander.ui.widgets import FRAME, SIDE, label_color, placement
@@ -1003,8 +1004,7 @@ class ProWindow(WindowTest):
     def test_a_preset_shows_where_it_is_selected(self):
         self.sim.front_panel([(7, 28, 3), (10, 28, 3)])               # Preset 2 on Phones 1/2 and Phones 3/4
         self.spin(1500)
-        self.assertEqual(self.win.presets.rows[3].tags.text(), "P34")
-        self.assertEqual(self.win.presets.rows[3].tags.toolTip(), "Selected on Phones 3/4")
+        self.assertEqual(self.win.presets.rows[3].tags.shown, {"P34": "Selected on Phones 3/4"})
 
     def test_export_names_the_device_and_the_output(self):
         self.win.tabs.setCurrentIndex(tab(9))
@@ -1123,8 +1123,12 @@ class AnalogIn(WindowTest):
         self.assertEqual(self.sim.state[(1, 28)], 3)
         self.assertTrue(win.presets.rows[3].dot.on)
         win.tabs.setCurrentIndex(tab(3))
-        self.assertEqual(win.presets.rows[3].tags.text(), "In")
-        self.assertEqual(win.presets.rows[3].tags.toolTip(), "Selected on Analog In")
+        self.assertEqual(win.presets.rows[3].tags.shown, {"In": "Selected on Analog In"})
+
+    def test_the_tags_on_analog_in_and_the_line_through_factory(self):
+        rows = self.win.presets.rows
+        self.assertEqual(rows[3].tags.columns[:len(HOLDS) + 1], list(HOLDS) + ["In"])   # the input's place first
+        self.assertEqual([rows[v].line.guide.ends for v in (CLEAR, RUMBLE)], [(GUIDE_INSET, 0), (0, GUIDE_INSET)])
 
     def test_select_and_store_say_what_they_do_without_its_bass_treble(self):
         row = self.win.presets.rows[3]

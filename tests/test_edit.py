@@ -6,7 +6,7 @@ import os
 import tempfile
 import unittest
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QToolTip
 
@@ -14,7 +14,7 @@ from commander.conversion import eqfile as E
 from commander.conversion import presetfile as R
 from commander.device import params as P
 from commander.ui import theme
-from commander.ui.presets import FOR_GOOD, NAME_RULE
+from commander.ui.presets import FOR_GOOD, GUIDE_INSET, NAME_RULE
 from tests.gui import WindowTest, tab, tooltip_color
 
 
@@ -94,8 +94,8 @@ class EditStand(WindowTest):
         self.assertFalse(self.win.presets.rows[4].ok.isVisible())
         self.win.write((4, 7), 6, False)
         QTest.mouseClick(row.ok, Qt.LeftButton)
-        self.assertFalse(row.ok.isVisible() or row.cancel.isVisible())        # storing… in their place
-        self.assertEqual(row.mark.text(), "storing…")
+        self.assertFalse(row.ok.isVisible() or row.cancel.isVisible())
+        self.assertEqual((row.mark.text(), row.tags.status[0]), ("", "storing…"))   # in the place of the tags
         self.wait(lambda: self.win.draft is None)
         self.assertFalse(row.ok.isVisible())
         self.assertNotIn(theme.BACKGROUND.name(), row.styleSheet())
@@ -183,6 +183,54 @@ class EditStand(WindowTest):
         QTest.mouseClick(self.ok(), Qt.LeftButton)
         self.wait(lambda: self.win.draft is None)
         self.assertEqual(self.name(2), "       Room 50")                      # aligned right on 14
+
+    def test_the_line_before_the_tags_passes_the_edited_row(self):
+        self.edit()                                                           # Preset 2: its row the stand's tab
+        rows = self.win.presets.rows
+        ends = [(GUIDE_INSET, GUIDE_INSET), None, (GUIDE_INSET, 0)]            # Preset 1 first in USER
+        self.assertEqual([rows[v].line.guide.ends for v in (2, 3, 4)], ends)
+        self.win.write((4, 7), 6, False)
+        QTest.mouseClick(self.ok(), Qt.LeftButton)
+        self.assertFalse(rows[3].ok.isVisible() or rows[3].tags.packed)        # storing…: OK gone, nothing packed
+        self.assertEqual([rows[v].line.guide.ends for v in (2, 3, 4)], ends)  # the tab still
+
+    def test_the_tags_column_moves_at_ok(self):
+        for s in self.session.slots.values():
+            s["name"] = "A"
+        self.session.slots[2]["name"] = "A longer name"                       # Preset 2: the longest
+        self.win.refresh_presets()
+        rows = self.win.presets.rows
+        column = rows[3].line.text_width()
+        self.assertEqual(rows[5].line.column, column)
+        self.edit()
+        field = self.win.preset_name
+        field.setFocus()
+        field.selectAll()
+        QTest.keyClicks(field, "B")
+        self.assertEqual(rows[3].name.text(), "B")
+        self.assertEqual(rows[5].line.column, column)                         # a name being typed moves nothing
+        QTest.mouseClick(self.ok(), Qt.LeftButton)
+        self.wait(lambda: self.win.draft is None and rows[5].line.column < column)
+
+    def test_a_name_being_typed_keeps_to_the_column(self):
+        for s in self.session.slots.values():
+            s["name"] = "A"
+        self.win.refresh_presets()
+        self.win.presets_area.setFixedWidth(self.win.PRESETS_WIDTH * 3)        # room for any name
+        self.spin(50)
+        panel, rows = self.win.presets, self.win.presets.rows
+        self.edit()
+        field = self.win.preset_name
+        field.setFocus()
+        field.selectAll()
+        QTest.keyClicks(field, "W" * 14)
+        self.spin(50)                                                         # laid out
+        row = rows[3]
+        self.assertGreater(row.line.text_width(), row.line.column)            # longer than every other name
+        self.assertEqual(row.tags.mapTo(panel, QPoint(0, 0)).x(), rows[5].tags.mapTo(panel, QPoint(0, 0)).x())
+        self.assertTrue(row.line.fade.isVisible())
+        self.assertEqual(row.label.width(), row.line.column)                  # cut off where the column begins
+        self.assertEqual(field.text(), "W" * 14)                              # whole in its field
 
     def test_an_unused_slot_starts_as_the_factory_state(self):
         d = self.edit(5)                                                      # (free), with the device's name
